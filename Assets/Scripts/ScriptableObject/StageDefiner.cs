@@ -39,6 +39,10 @@ public class Difficulty
     [Header("Enemy Difficulty Delta")]
     [Tooltip("적 생성 난이도가 한 단계 오르는 간격(초)입니다. 0 이하면 무리 크기와 생성 간격이 초기값으로 유지됩니다.")]
     public float enemyDifficultyStepSeconds = 20f;
+    [Tooltip("웨이브 시간이 끝나면 추가 소환을 멈추고, 해당 웨이브의 적과 분열 조각이 모두 제거된 뒤 다음 웨이브를 시작합니다.")]
+    public bool enemyDifficultyStepPreservation;
+    [Tooltip("두 번째 웨이브부터 전환 시 적 생성을 멈추는 시간(초)입니다. 기존 생성 타이머는 유지되며 0이면 멈추지 않습니다.")]
+    [Min(0f)] public float waveSpawnPauseSeconds = 2.5f;
     [Tooltip("각 난이도 주기의 첫 단계에서 한 번에 생성할 적 수입니다. 최소 1마리이며 남은 동시 생성 한도까지만 생성합니다.")]
     public int enemySpawnBatchSize = 4;
     [Tooltip("난이도가 한 단계 오를 때마다 무리에 추가할 적 수입니다. 1보다 작은 값은 1로 적용합니다.")]
@@ -46,7 +50,7 @@ public class Difficulty
     [Tooltip("한 번에 생성할 적 수의 상한입니다. 다음 증가로 상한을 넘으면 기본 무리 크기로 돌아가며 새 주기가 시작됩니다.")]
     public int maxEnemySpawnBatchSize = 8;
     [Tooltip("무리 크기가 기본값으로 돌아올 때마다 적 생성 간격에서 차감할 시간(초)입니다.")]
-    public float enemySpawnIntervalDecreasePerCycle = 0.2f;
+    public float enemySpawnIntervalDecreasePerCycle = 1.2f;
     [Tooltip("난이도가 올라가도 적 생성 간격이 이 값(초)보다 짧아지지 않습니다.")]
     public float minEnemySpawnInterval = 1.5f;
     [Tooltip("생존 1분당 추적 가속도에 누적 적용할 배율입니다. 1은 유지, 1.1은 매분 10% 증가하며 분 사이에도 연속적으로 변합니다.")]

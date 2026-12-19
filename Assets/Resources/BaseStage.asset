@@ -28,9 +28,11 @@ MonoBehaviour:
     enemyHomingForce: 3.2
     landingDamageVelocity: 6.5
     enemyDifficultyStepSeconds: 20
+    enemyDifficultyStepPreservation: 1
+    waveSpawnPauseSeconds: 4
     enemySpawnBatchSize: 2
     enemySpawnBatchIncrease: 2
-    maxEnemySpawnBatchSize: 4
+    maxEnemySpawnBatchSize: 60
     enemySpawnIntervalDecreasePerCycle: 0.2
     minEnemySpawnInterval: 1.5
     enemyHomingForceMultiplierPerMinute: 1.1

@@ -58,6 +58,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     [Header("Enemy Difficulty")]
     private float enemyDifficultyStepSeconds = 20f;
+    private bool enemyDifficultyStepPreservation;
+    private float waveSpawnPauseSeconds = 2.5f;
     private int enemySpawnBatchSize = 4;
     private int enemySpawnBatchIncrease = 2;
     private int maxEnemySpawnBatchSize = 8;
@@ -131,6 +133,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private float invulnerableTimer;
     private float pushCooldownTimer;
     private float enemySpawnTimer;
+    private float waveStartedAt;
+    private bool waitingForWaveClear;
     private float enemySpawnPauseTimer;
     private float survivalTime;
     private float finalSurvivalTime;
@@ -174,6 +178,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         landingDamageVelocity = difficulty.landingDamageVelocity;
 
         enemyDifficultyStepSeconds = difficulty.enemyDifficultyStepSeconds;
+        enemyDifficultyStepPreservation = difficulty.enemyDifficultyStepPreservation;
+        waveSpawnPauseSeconds = difficulty.waveSpawnPauseSeconds;
         enemySpawnBatchSize = difficulty.enemySpawnBatchSize;
         enemySpawnBatchIncrease = difficulty.enemySpawnBatchIncrease;
         maxEnemySpawnBatchSize = difficulty.maxEnemySpawnBatchSize;
@@ -690,14 +696,14 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         EnemyDefinition definition = enemyTypes.Count == 0 ? null
             : enemyTypes[UnityEngine.Random.Range(0, enemyTypes.Count)]?.definition;
-        CreateEnemy(definition ?? new CopperDefinition(), stageRoot.TransformPoint(position) + stageRoot.up * 1.1f);
+        CreateEnemy(definition ?? new CopperDefinition(), stageRoot.TransformPoint(position) + stageRoot.up * 1.1f, CurrentWave);
     }
 
-    private EnemyBall CreateEnemy(EnemyDefinition definition, Vector3 position)
+    private EnemyBall CreateEnemy(EnemyDefinition definition, Vector3 position, int generatedWave)
     {
         EnemyFactory instance = Instantiate(enemyTemplate, position, Quaternion.identity, transform);
         instance.transform.localScale = Vector3.one * 0.95f;
-        EnemyBall enemy = instance.Create(definition, this, enemyHealth);
+        EnemyBall enemy = instance.Create(definition, this, enemyHealth, generatedWave);
         enemies.Add(enemy);
         instance.gameObject.SetActive(true);
         return enemy;
@@ -708,7 +714,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         Vector3 center = source.Body.position;
         Vector3 velocity = source.Body.linearVelocity;
         source.MakeShard(center + direction * 0.3f, velocity + direction * 2f);
-        var other = (ObsidianBall)CreateEnemy(source.Definition, center - direction * 0.3f);
+        var other = (ObsidianBall)CreateEnemy(source.Definition, center - direction * 0.3f, source.generatedWave);
         other.MakeShard(center - direction * 0.3f, velocity - direction * 2f);
     }
 
@@ -986,14 +992,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         UpdateWave();
         UpdateSurvivalScore();
 
-        if (enemySpawnPauseTimer > 0f)
+        float spawnDelta = Mathf.Max(0f, Time.deltaTime - enemySpawnPauseTimer);
+        enemySpawnPauseTimer = Mathf.Max(0f, enemySpawnPauseTimer - Time.deltaTime);
+        if (!waitingForWaveClear && spawnDelta > 0f)
         {
-            enemySpawnPauseTimer = Mathf.Max(0f, enemySpawnPauseTimer - Time.deltaTime);
-            enemySpawnTimer = 0f;
-        }
-        else
-        {
-            enemySpawnTimer += Time.deltaTime;
+            enemySpawnTimer += spawnDelta;
             GetEnemySpawnSettings(out float currentEnemySpawnInterval, out int currentEnemySpawnBatchSize);
             if (enemySpawnTimer >= currentEnemySpawnInterval)
             {
@@ -1044,23 +1047,51 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         auxScore?.ShowScore(amount);
     }
 
-    private void PauseEnemySpawns(float seconds)
+    private void PauseEnemySpawns(float seconds, bool resetSpawnTimer)
     {
         enemySpawnPauseTimer = Mathf.Max(enemySpawnPauseTimer, seconds);
-        enemySpawnTimer = 0f;
+        if (resetSpawnTimer) enemySpawnTimer = 0f;
     }
 
     private void UpdateWave()
     {
-        int wave = enemyDifficultyStepSeconds > 0f
-            ? Mathf.FloorToInt(survivalTime / enemyDifficultyStepSeconds) + 1
-            : 1;
-        if (wave == CurrentWave) return;
+        int wave = 1;
+        if (CurrentWave > 0)
+        {
+            if (enemyDifficultyStepSeconds <= 0f) return;
+            if (enemyDifficultyStepPreservation)
+            {
+                if (survivalTime - waveStartedAt < enemyDifficultyStepSeconds) return;
+                waitingForWaveClear = HasEnemiesInCurrentWave();
+                if (waitingForWaveClear) return;
 
+                // Start a full new interval even if clearing the wave took several intervals.
+                wave = CurrentWave + 1;
+            }
+            else
+            {
+                wave = Mathf.FloorToInt(survivalTime / enemyDifficultyStepSeconds) + 1;
+                if (wave == CurrentWave) return;
+            }
+        }
+
+        if (CurrentWave > 0 && wave > CurrentWave)
+        {
+            PauseEnemySpawns(waveSpawnPauseSeconds, resetSpawnTimer: false);
+        }
         CurrentWave = wave;
-        //Debug.Log($"Wave ({CurrentWave})");
+        waveStartedAt = survivalTime;
 
         WaveUI.instance.UpdateWave(wave);
+    }
+
+    private bool HasEnemiesInCurrentWave()
+    {
+        foreach (EnemyBall enemy in enemies)
+        {
+            if (enemy != null && enemy.generatedWave == CurrentWave) return true;
+        }
+        return false;
     }
 
     private void GetEnemySpawnSettings(out float currentInterval, out int currentBatchSize)
@@ -1427,7 +1458,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             }, " " + grade),
             UpgradeKind.SpawnPause => new UpgradeOption(kind, "ingame.upgrade.category.spawnpause", "ingame.upgrade.category.spawnpause.desc", () =>
             {
-                PauseEnemySpawns(enemySpawnPauseUpgradeSeconds * multiplier);
+                PauseEnemySpawns(enemySpawnPauseUpgradeSeconds * multiplier, resetSpawnTimer: true);
             }, " " + grade, new object[] { enemySpawnPauseUpgradeSeconds * multiplier }),
             _ => new UpgradeOption(kind, "ingame.upgrade.category.luck", "ingame.upgrade.category.luck.desc", () =>
             {

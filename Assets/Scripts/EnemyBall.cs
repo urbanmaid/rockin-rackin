@@ -3,6 +3,7 @@ using UnityEngine;
 public abstract class EnemyBall : RollingBallAgent
 {
     internal EnemyDefinition Definition { get; set; }
+    public int generatedWave { get; internal set; }
     private Vector3 previousVelocity;
     private bool landedThisStep;
     protected abstract Color Tint { get; }

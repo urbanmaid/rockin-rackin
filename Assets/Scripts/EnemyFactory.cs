@@ -7,7 +7,7 @@ public sealed class EnemyFactory : MonoBehaviour
 {
     [SerializeField] private GameObject EffectParticle;
 
-    public EnemyBall Create(EnemyDefinition definition, RockinRackinPrototype owner, float health)
+    public EnemyBall Create(EnemyDefinition definition, RockinRackinPrototype owner, float health, int generatedWave)
     {
         EnemyBall ball = definition.Kind switch
         {
@@ -20,6 +20,7 @@ public sealed class EnemyFactory : MonoBehaviour
         };
         gameObject.name = definition.Kind.ToString();
         ball.Definition = definition;
+        ball.generatedWave = generatedWave;
         ball.Configure(owner, health, EffectParticle);
         return ball;
     }
