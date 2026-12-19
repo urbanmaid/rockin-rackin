@@ -1116,6 +1116,7 @@ MonoBehaviour:
   upgradeUI: {fileID: 7943923925636077160}
   upgradeItemSprite: {fileID: 11400000, guid: ba3ae30b23f8eee4589fd2c7b74cab6e, type: 2}
   gameOverUI: {fileID: 1864266611}
+  pausePrefab: {fileID: 7117717226943321475, guid: 6a663ff7652607b438a03ec658d09c8c, type: 3}
   mainMenuSceneName: SampleScene
   localizationTableName: DefaultLocale
   references:

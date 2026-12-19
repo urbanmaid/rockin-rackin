@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine.InputSystem;
 using UnityEngine.Localization;
+using UnityEngine.SceneManagement;
 using UnityEngine;
 
 public sealed class RockinRackinPrototype : MonoBehaviour
@@ -109,6 +110,10 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private UpgradeUI upgradeUI;
     [SerializeField] private UpgradeItemDictionary upgradeItemSprite;
     [SerializeField] private GameOverUI gameOverUI;
+    [SerializeField] private GameObject pausePrefab;
+    private PauseUI pauseUI;
+    private bool paused;
+    private int resumedFrame = -1;
     [SerializeField] private string mainMenuSceneName;
     [SerializeField] private string localizationTableName = "DefaultLocale";
 
@@ -125,6 +130,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private InputAction pushAction;
     private InputAction boostAction;
     private InputAction restartAction;
+    private InputAction pauseAction;
 
     private Vector2 targetTilt;
     private Vector2 smoothedTilt;
@@ -243,6 +249,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         health = maxHealth;
         smoothedTiltDegrees = baseTiltDegrees;
         BuildInputActions();
+        if (pausePrefab != null)
+        {
+            pauseUI = Instantiate(pausePrefab, transform).GetComponentInChildren<PauseUI>(true);
+            pauseUI.Initialize(ResumeGame, RestartFromPause, ReturnToMainMenu);
+        }
         BuildScene();
         if (gameplayStarted) SpawnInitialObjects();
         SetIngameUIVisible(gameplayStarted);
@@ -273,6 +284,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         pushAction?.Dispose();
         boostAction?.Dispose();
         restartAction?.Dispose();
+        pauseAction?.Dispose();
     }
 
     private void OnValidate()
@@ -315,10 +327,27 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
-        if (upgradeOpen)
+        if (upgradeOpen || resumedFrame == Time.frameCount)
         {
             return;
         }
+
+        if (pauseUI != null && pauseAction.WasPressedThisFrame())
+        {
+            if (paused)
+            {
+                ResumeGame();
+            }
+            else
+            {
+                paused = true;
+                Time.timeScale = 0f;
+                pauseUI.Show();
+            }
+            return;
+        }
+
+        if (paused) return;
 
         ReadTiltInput();
         UpdatePlayerActions();
@@ -328,7 +357,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void FixedUpdate()
     {
-        if (!gameplayStarted || gameOver || upgradeOpen || stageRoot == null)
+        if (!gameplayStarted || gameOver || upgradeOpen || paused || stageRoot == null)
         {
             SetBoostMaterialColorActive(false);
             return;
@@ -363,6 +392,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         restartAction = new InputAction("Restart Prototype", InputActionType.Button);
         restartAction.AddBinding("<Keyboard>/r");
+        pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
 
         SetInputEnabled(true);
     }
@@ -373,6 +403,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         SetActionEnabled(pushAction, enabled && enablePushAbility);
         SetActionEnabled(boostAction, enabled);
         SetActionEnabled(restartAction, enabled);
+        SetActionEnabled(pauseAction, enabled);
     }
 
     private static void SetActionEnabled(InputAction action, bool enabled)
@@ -1579,6 +1610,34 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         };
 
         return localizedString.GetLocalizedString();
+    }
+
+    private void ResumeGame()
+    {
+        if (!paused) return;
+        paused = false;
+        resumedFrame = Time.frameCount;
+        pauseUI.gameObject.SetActive(false);
+        Time.timeScale = 1f;
+    }
+
+    private void RestartFromPause()
+    {
+        // The start menu and gameplay share one scene. Skip the menu on retry.
+        StageDefiner selectedStage = stageDefiner;
+        void StartReloadedGame(Scene scene, LoadSceneMode mode)
+        {
+            SceneManager.sceneLoaded -= StartReloadedGame;
+            var manager = FindAnyObjectByType<RockinRackinPrototype>();
+            if (manager == null || manager.HasGameplayStarted) return;
+            if (selectedStage != null) manager.ApplyStageDefiner(selectedStage);
+            var startUI = FindAnyObjectByType<StartUI>();
+            if (startUI != null) startUI.StartGame();
+            else manager.BeginGame();
+        }
+
+        SceneManager.sceneLoaded += StartReloadedGame;
+        RestartPrototype();
     }
 
     private void RestartPrototype()
