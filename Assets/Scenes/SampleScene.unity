@@ -1110,6 +1110,7 @@ MonoBehaviour:
   useGraphicUI: 1
   healthUI: {fileID: 38086000499515169}
   levelCounterUI: {fileID: 38086000499515170}
+  waveCounterUI: {fileID: 38086000499515171}
   timeScoreUI: {fileID: 5316290460289391023}
   auxScore: {fileID: 5316290460289391022}
   upgradeUI: {fileID: 7943923925636077160}
@@ -1229,6 +1230,54 @@ PrefabInstance:
       propertyPath: m_Name
       value: HP
       objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1922743828513559068, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5695218372531583186, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7254049266826693718, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -1296,6 +1345,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8c423781d5784dce907f727eeebc5d2e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelCounterUI
+--- !u!114 &38086000499515171 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1662813936847481716, guid: 2c9df8932abcb574b91bfc910ca2c082, type: 3}
+  m_PrefabInstance: {fileID: 38086000499515163}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 291de9d946053f248a6e7602de3411bf, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::WaveCounterUI
 --- !u!1001 &3159631854367043675
 PrefabInstance:
   m_ObjectHideFlags: 0

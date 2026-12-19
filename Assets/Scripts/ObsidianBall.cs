@@ -4,6 +4,7 @@ public sealed class ObsidianBall : EnemyBall
 {
     protected override Color Tint => new Color(0.19f, 0.07f, 0.29f);
     private bool shard;
+    internal ObsidianBall Sibling { get; set; }
 
     protected override void HitPlayer(Collision collision)
     {

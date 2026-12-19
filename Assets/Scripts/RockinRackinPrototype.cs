@@ -101,6 +101,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private bool useGraphicUI;
     [SerializeField] private HealthUI healthUI;
     [SerializeField] private LevelCounterUI levelCounterUI;
+    [SerializeField] private WaveCounterUI waveCounterUI;
     [SerializeField] private TimeScoreUI timeScoreUI;
     [SerializeField] private AuxScore auxScore;
 
@@ -134,7 +135,10 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private float pushCooldownTimer;
     private float enemySpawnTimer;
     private float waveStartedAt;
-    private bool waitingForWaveClear;
+    private int waveEnemyTarget;
+    private int waveEnemiesSpawned;
+    private int waveEnemiesDefeated;
+    private bool waveCounterDirty;
     private float enemySpawnPauseTimer;
     private float survivalTime;
     private float finalSurvivalTime;
@@ -463,6 +467,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     {
         healthUI?.UpdateHealth(health, maxHealth, enablePushAbility, pushCooldownTimer, pushCooldownSeconds);
         levelCounterUI?.UpdateLevel(level, upgradePoints, nextUpgradeScore);
+        if (waveCounterDirty && waveCounterUI != null)
+        {
+            waveCounterUI.UpdateWave(CurrentWave, waveEnemiesDefeated, waveEnemyTarget);
+            waveCounterDirty = false;
+        }
         timeScoreUI?.UpdateTimeScore(survivalTime, totalScore);
     }
 
@@ -697,6 +706,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         EnemyDefinition definition = enemyTypes.Count == 0 ? null
             : enemyTypes[UnityEngine.Random.Range(0, enemyTypes.Count)]?.definition;
         CreateEnemy(definition ?? new CopperDefinition(), stageRoot.TransformPoint(position) + stageRoot.up * 1.1f, CurrentWave);
+        waveEnemiesSpawned++;
     }
 
     private EnemyBall CreateEnemy(EnemyDefinition definition, Vector3 position, int generatedWave)
@@ -716,6 +726,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         source.MakeShard(center + direction * 0.3f, velocity + direction * 2f);
         var other = (ObsidianBall)CreateEnemy(source.Definition, center - direction * 0.3f, source.generatedWave);
         other.MakeShard(center - direction * 0.3f, velocity - direction * 2f);
+        source.Sibling = other;
+        other.Sibling = source;
     }
 
     private void SpawnPickup()
@@ -988,22 +1000,28 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
+        float elapsed = survivalTime - waveStartedAt;
         survivalTime += Time.deltaTime;
-        UpdateWave();
         UpdateSurvivalScore();
 
-        float spawnDelta = Mathf.Max(0f, Time.deltaTime - enemySpawnPauseTimer);
+        // Do not accumulate spawn time while waiting for the last enemies to die.
+        float activeDelta = Time.deltaTime;
+        if (waveEnemyTarget >= 0 && waveEnemiesSpawned >= waveEnemyTarget)
+            activeDelta = Mathf.Clamp(enemyDifficultyStepSeconds - elapsed, 0f, activeDelta);
+        float spawnDelta = Mathf.Max(0f, activeDelta - enemySpawnPauseTimer);
         enemySpawnPauseTimer = Mathf.Max(0f, enemySpawnPauseTimer - Time.deltaTime);
-        if (!waitingForWaveClear && spawnDelta > 0f)
+        if (spawnDelta > 0f)
         {
             enemySpawnTimer += spawnDelta;
             GetEnemySpawnSettings(out float currentEnemySpawnInterval, out int currentEnemySpawnBatchSize);
-            if (enemySpawnTimer >= currentEnemySpawnInterval)
+            if (enemySpawnTimer >= currentEnemySpawnInterval &&
+                (waveEnemyTarget < 0 || waveEnemiesSpawned < waveEnemyTarget))
             {
                 enemySpawnTimer -= currentEnemySpawnInterval;
                 SpawnEnemyBatch(currentEnemySpawnBatchSize);
             }
         }
+        UpdateWave();
 
         pickupSpawnTimer += Time.deltaTime;
         if (pickupSpawnTimer >= healthSpawnInterval)
@@ -1062,8 +1080,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             if (enemyDifficultyStepPreservation)
             {
                 if (survivalTime - waveStartedAt < enemyDifficultyStepSeconds) return;
-                waitingForWaveClear = HasEnemiesInCurrentWave();
-                if (waitingForWaveClear) return;
+                if (waveEnemiesSpawned < waveEnemyTarget || CountRemainingWaveEnemies() > 0) return;
 
                 // Start a full new interval even if clearing the wave took several intervals.
                 wave = CurrentWave + 1;
@@ -1080,18 +1097,38 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             PauseEnemySpawns(waveSpawnPauseSeconds, resetSpawnTimer: false);
         }
         CurrentWave = wave;
+        waveEnemiesSpawned = 0;
+        waveEnemyTarget = CalculateWaveEnemyTarget();
+        waveEnemiesDefeated = 0;
+        waveCounterDirty = true;
         waveStartedAt = survivalTime;
 
         WaveUI.instance.UpdateWave(wave);
     }
 
-    private bool HasEnemiesInCurrentWave()
+    private int CalculateWaveEnemyTarget()
     {
+        if (enemyDifficultyStepSeconds <= 0f) return -1; // Endless wave
+        int capacity = GetCurrentMaxEnemies();
+        int initial = CurrentWave == 1 ? Mathf.Clamp(startingEnemies, 0, capacity) : 0;
+        float duration = enemyDifficultyStepSeconds - enemySpawnPauseTimer;
+        if (duration <= 0f || capacity == 0) return initial;
+
+        GetEnemySpawnSettings(out float interval, out int batchSize);
+        // A batch due exactly at the boundary belongs to the next wave.
+        float firstSpawn = Mathf.Max(0f, interval - enemySpawnTimer);
+        int batches = Mathf.Max(0, Mathf.CeilToInt((duration - firstSpawn) / interval));
+        return initial + batches * Mathf.Min(batchSize, capacity);
+    }
+
+    private int CountRemainingWaveEnemies()
+    {
+        int remaining = 0;
         foreach (EnemyBall enemy in enemies)
         {
-            if (enemy != null && enemy.generatedWave == CurrentWave) return true;
+            if (enemy != null && enemy.generatedWave == CurrentWave) remaining++;
         }
-        return false;
+        return remaining;
     }
 
     private void GetEnemySpawnSettings(out float currentInterval, out int currentBatchSize)
@@ -1105,12 +1142,14 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         int batchStep = difficultyStep % batchStepCount;
         int intervalStep = difficultyStep / batchStepCount;
         currentBatchSize = Mathf.Min(maxBatchSize, baseBatchSize + batchStep * batchIncrease);
-        currentInterval = Mathf.Max(minEnemySpawnInterval, enemySpawnInterval - intervalStep * enemySpawnIntervalDecreasePerCycle);
+        currentInterval = Mathf.Max(0.01f, Mathf.Max(minEnemySpawnInterval, enemySpawnInterval - intervalStep * enemySpawnIntervalDecreasePerCycle));
     }
 
     private void SpawnEnemyBatch(int batchSize)
     {
         int spawnCount = Mathf.Min(Mathf.Max(1, batchSize), GetCurrentMaxEnemies() - enemies.Count);
+        if (waveEnemyTarget >= 0)
+            spawnCount = Mathf.Min(spawnCount, waveEnemyTarget - waveEnemiesSpawned);
         for (int i = 0; i < spawnCount; i++)
         {
             SpawnEnemy();
@@ -1248,6 +1287,12 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         if (!enemies.Remove(enemy)) return;
+        bool siblingAlive = enemy is ObsidianBall shard && shard.Sibling != null && enemies.Contains(shard.Sibling);
+        if (enemy.generatedWave == CurrentWave && !siblingAlive)
+        {
+            waveEnemiesDefeated++;
+            waveCounterDirty = true;
+        }
         Vector3 dropPosition = enemy.transform.position;
         float destroyDelay = GameSfxPlayer.PlayEnemyDestroy(enemy);
         if (playEffectParticle)
