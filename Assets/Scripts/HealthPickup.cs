@@ -50,6 +50,12 @@ public sealed class HealthPickup : MonoBehaviour
         }
 
         RollingBallAgent ball = other.GetComponent<RollingBallAgent>();
+        if (ball is QuartzBall quartz)
+        {
+            quartz.Absorb(this);
+            return;
+        }
+
         if (ball == null || ball.IsEnemy)
         {
             return;

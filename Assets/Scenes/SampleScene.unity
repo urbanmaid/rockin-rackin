@@ -780,12 +780,75 @@ Transform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 1131003896}
   - {fileID: 654023773}
   - {fileID: 1622754763}
   - {fileID: 592387265}
   - {fileID: 400717753}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1001 &1131003895
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 947764983}
+    m_Modifications:
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3003139195875199838, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+      propertyPath: m_Name
+      value: Wave
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+--- !u!4 &1131003896 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 474294904818644084, guid: 93031ec7474f081488251143f4e08e67, type: 3}
+  m_PrefabInstance: {fileID: 1131003895}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1143050644
 GameObject:
   m_ObjectHideFlags: 0
@@ -989,6 +1052,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a7f547c8b3e472fa9854efcb8142da6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  stageDefiner: {fileID: 11400000, guid: 9d0b9ccceb736b84a9fdb82e6526fe39, type: 2}
   fieldSize: 30
   useCircularStage: 1
   circularStageCenter: {x: 0, y: 0}
@@ -1016,27 +1080,20 @@ MonoBehaviour:
   pushCameraFovExpandDuration: 0.16
   pushCameraFovRecoverDuration: 0.34
   boostMaterialColorChanger: {fileID: 1783457215}
-  startingEnemies: 2
-  maxEnemies: 10
-  enemySpawnInterval: 9
-  enemyHealth: 35
-  enemyHomingForce: 1
-  landingDamageVelocity: 6.5
-  enemyDifficultyStepSeconds: 20
-  enemySpawnBatchSize: 3
-  enemySpawnBatchIncrease: 1
-  maxEnemySpawnBatchSize: 8
-  enemySpawnIntervalDecreasePerCycle: 0.1
-  minEnemySpawnInterval: 1.5
-  enemyHomingForceMultiplierPerMinute: 1.1
-  maxEnemiesIncreaseIntervalSeconds: 30
-  maxEnemiesIncreasePerStep: 2
-  maxEnemiesAbsoluteLimit: 1972
-  enemySpawnPauseUpgradeSeconds: 8
-  startingPickups: 8
-  maxPickups: 18
-  healthSpawnInterval: 2.8
-  healthRestore: 5
+  enemyTemplate: {fileID: 2520092111388249062, guid: 49b61dd3724213a42885ab0ea1c686a4, type: 3}
+  enemyTypes:
+  - definition:
+      rid: 1
+  - definition:
+      rid: 2
+  - definition:
+      rid: 3
+  - definition:
+      rid: 4
+  - definition:
+      rid: 5
+  - definition:
+      rid: 6
   survivalScoreIntervalSeconds: 0.1
   survivalScorePerInterval: 1
   pushRingOutScore: 100
@@ -1045,7 +1102,6 @@ MonoBehaviour:
   pushRingOutMinimumPlanarSpeed: 5
   stageTemplate: {fileID: 4632619808178377465, guid: c3e76cbee0d458947ac66ff2c623d41f, type: 3}
   playerTemplate: {fileID: 1209678972099091929, guid: 89aa53db13023c64ebf571369e135be5, type: 3}
-  enemyTemplate: {fileID: 7419302969649071944, guid: 49b61dd3724213a42885ab0ea1c686a4, type: 3}
   healthPickupTemplate: {fileID: 4019885223677249585, guid: ba95ab858cbea514d9064d21a4d7a117, type: 3}
   waitForStartUI: 1
   ingameUIObject:
@@ -1061,6 +1117,38 @@ MonoBehaviour:
   gameOverUI: {fileID: 1864266611}
   mainMenuSceneName: SampleScene
   localizationTableName: DefaultLocale
+  references:
+    version: 2
+    RefIds:
+    - rid: 1
+      type: {class: CopperDefinition, ns: , asm: Assembly-CSharp}
+      data: 
+    - rid: 2
+      type: {class: GumArabicDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        lifetime: 4
+        damagePerSecond: 2
+    - rid: 3
+      type: {class: LeadDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        massMultiplier: 3
+        pushSpeed: 3
+    - rid: 4
+      type: {class: ObsidianDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        splitSpeed: 6
+    - rid: 5
+      type: {class: MagnetiteDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        range: 4
+        acceleration: 8
+        damageMultiplier: 0.3
+    - rid: 6
+      type: {class: QuartzDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        growthPerPickup: 0.15
+        growthThreshold: 1.55
+        growthFalloff: 4
 --- !u!1 &1622754762 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3003139195875199838, guid: aa8a3e68d5d7293479ab1795db55654c, type: 3}

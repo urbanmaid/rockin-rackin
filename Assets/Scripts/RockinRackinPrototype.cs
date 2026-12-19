@@ -7,6 +7,7 @@ using UnityEngine;
 public sealed class RockinRackinPrototype : MonoBehaviour
 {
     [Header("Stage")]
+    [SerializeField] private StageDefiner stageDefiner;
     [SerializeField] private float fieldSize = 26f;
     [SerializeField] private bool useCircularStage;
     [SerializeField] private Vector2 circularStageCenter = Vector2.zero;
@@ -42,31 +43,37 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private TemporaryMaterialColorChanger boostMaterialColorChanger;
 
     [Header("Enemies")]
-    [SerializeField] private int startingEnemies = 10;
-    [SerializeField] private int maxEnemies = 24;
-    [SerializeField] private float enemySpawnInterval = 4.5f;
-    [SerializeField] private float enemyHealth = 35f;
-    [SerializeField] private float enemyHomingForce = 3.2f;
-    [SerializeField] private float landingDamageVelocity = 6.5f;
+    [SerializeField] private EnemyFactory enemyTemplate;
+    [SerializeField] private List<EnemyEntry> enemyTypes = new()
+    {
+        new(new CopperDefinition()), new(new GumArabicDefinition()), new(new LeadDefinition()),
+        new(new ObsidianDefinition()), new(new MagnetiteDefinition()), new(new QuartzDefinition())
+    };
+    private int startingEnemies = 10;
+    private int maxEnemies = 24;
+    private float enemySpawnInterval = 4.5f;
+    private float enemyHealth = 35f;
+    private float enemyHomingForce = 3.2f;
+    private float landingDamageVelocity = 6.5f;
 
     [Header("Enemy Difficulty")]
-    [SerializeField] private float enemyDifficultyStepSeconds = 20f;
-    [SerializeField] private int enemySpawnBatchSize = 4;
-    [SerializeField] private int enemySpawnBatchIncrease = 2;
-    [SerializeField] private int maxEnemySpawnBatchSize = 8;
-    [SerializeField] private float enemySpawnIntervalDecreasePerCycle = 0.2f;
-    [SerializeField] private float minEnemySpawnInterval = 1.5f;
-    [SerializeField] private float enemyHomingForceMultiplierPerMinute = 1.1f;
-    [SerializeField] private float maxEnemiesIncreaseIntervalSeconds = 30f;
-    [SerializeField] private int maxEnemiesIncreasePerStep = 2;
-    [SerializeField] private int maxEnemiesAbsoluteLimit = 40;
-    [SerializeField] private float enemySpawnPauseUpgradeSeconds = 8f;
+    private float enemyDifficultyStepSeconds = 20f;
+    private int enemySpawnBatchSize = 4;
+    private int enemySpawnBatchIncrease = 2;
+    private int maxEnemySpawnBatchSize = 8;
+    private float enemySpawnIntervalDecreasePerCycle = 0.2f;
+    private float minEnemySpawnInterval = 1.5f;
+    private float enemyHomingForceMultiplierPerMinute = 1.1f;
+    private float maxEnemiesIncreaseIntervalSeconds = 30f;
+    private int maxEnemiesIncreasePerStep = 2;
+    private int maxEnemiesAbsoluteLimit = 40;
+    private float enemySpawnPauseUpgradeSeconds = 8f;
 
     [Header("Pickups")]
-    [SerializeField] private int startingPickups = 8;
-    [SerializeField] private int maxPickups = 18;
-    [SerializeField] private float healthSpawnInterval = 2.8f;
-    [SerializeField] private float healthRestore = 16f;
+    private int startingPickups = 8;
+    private int maxPickups = 18;
+    private float healthSpawnInterval = 2.8f;
+    private float healthRestore = 16f;
 
     [Header("Score")]
     [SerializeField] private float survivalScoreIntervalSeconds = 0.1f;
@@ -79,7 +86,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [Header("Templates")]
     [SerializeField] private GameObject stageTemplate;
     [SerializeField] private GameObject playerTemplate;
-    [SerializeField] private GameObject enemyTemplate;
+
+    internal IReadOnlyList<EnemyBall> Enemies => enemies;
+    internal Transform Stage => stageRoot;
     [SerializeField] private GameObject healthPickupTemplate;
 
     [Header("Runtime Flow")]
@@ -100,13 +109,12 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private string mainMenuSceneName;
     [SerializeField] private string localizationTableName = "DefaultLocale";
 
-    private readonly List<RollingBallAgent> enemies = new();
+    private readonly List<EnemyBall> enemies = new();
     private readonly List<HealthPickup> pickups = new();
     private readonly List<UpgradeOption> pendingUpgrades = new();
 
     private Transform stageRoot;
     private Transform healthItemRoot;
-    private Collider stageCollider;
     private Rigidbody playerBody;
     private RollingBallAgent playerAgent;
     private Camera mainCamera;
@@ -146,6 +154,56 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     public float EnemyHomingForce => enemyHomingForce * Mathf.Pow(Mathf.Max(0.01f, enemyHomingForceMultiplierPerMinute), survivalTime / 60f);
     public float ContactDamage => contactDamage;
     public bool HasGameplayStarted => gameplayStarted;
+    public int CurrentWave { get; private set; }
+
+    /// <summary>Apply the selected stage before BeginGame, or before Awake for auto-start.</summary>
+    public bool ApplyStageDefiner(StageDefiner stage)
+    {
+        if (gameplayStarted || stage == null || stage.difficultyData == null)
+        {
+            return false;
+        }
+
+        stageDefiner = stage;
+        Difficulty difficulty = stage.difficultyData;
+        startingEnemies = difficulty.startingEnemies;
+        maxEnemies = difficulty.maxEnemies;
+        enemySpawnInterval = difficulty.enemySpawnInterval;
+        enemyHealth = difficulty.enemyHealth;
+        enemyHomingForce = difficulty.enemyHomingForce;
+        landingDamageVelocity = difficulty.landingDamageVelocity;
+
+        enemyDifficultyStepSeconds = difficulty.enemyDifficultyStepSeconds;
+        enemySpawnBatchSize = difficulty.enemySpawnBatchSize;
+        enemySpawnBatchIncrease = difficulty.enemySpawnBatchIncrease;
+        maxEnemySpawnBatchSize = difficulty.maxEnemySpawnBatchSize;
+        enemySpawnIntervalDecreasePerCycle = difficulty.enemySpawnIntervalDecreasePerCycle;
+        minEnemySpawnInterval = difficulty.minEnemySpawnInterval;
+        enemyHomingForceMultiplierPerMinute = difficulty.enemyHomingForceMultiplierPerMinute;
+        maxEnemiesIncreaseIntervalSeconds = difficulty.maxEnemiesIncreaseIntervalSeconds;
+        maxEnemiesIncreasePerStep = difficulty.maxEnemiesIncreasePerStep;
+        maxEnemiesAbsoluteLimit = difficulty.maxEnemiesAbsoluteLimit;
+        enemySpawnPauseUpgradeSeconds = difficulty.enemySpawnPauseUpgradeSeconds;
+
+        startingPickups = difficulty.startingPickups;
+        maxPickups = difficulty.maxPickups;
+        healthSpawnInterval = difficulty.healthSpawnInterval;
+        healthRestore = difficulty.healthRestore;
+
+        // Runtime changes must never modify the shared stage asset.
+        enemyTypes = new List<EnemyEntry>();
+        if (stage.enemyTypes != null)
+        {
+            foreach (EnemyEntry entry in stage.enemyTypes)
+            {
+                if (entry?.definition != null)
+                {
+                    enemyTypes.Add(new EnemyEntry(entry.definition.Copy()));
+                }
+            }
+        }
+        return true;
+    }
 
     public void BeginGame()
     {
@@ -155,6 +213,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         gameplayStarted = true;
+        SpawnInitialObjects();
         Time.timeScale = 1f;
         GameBgmPlayer.PlayGameplay();
         SetIngameUIVisible(true);
@@ -164,12 +223,18 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private void Awake()
     {
         Physics.gravity = new Vector3(0f, -16f, 0f);
+        if (stageDefiner != null && !ApplyStageDefiner(stageDefiner))
+        {
+            Debug.LogWarning("Missing stage difficulty. Using scene settings.", this);
+        }
+
         gameplayStarted = !waitForStartUI;
         Time.timeScale = gameplayStarted ? 1f : 0f;
         health = maxHealth;
         smoothedTiltDegrees = baseTiltDegrees;
         BuildInputActions();
         BuildScene();
+        if (gameplayStarted) SpawnInitialObjects();
         SetIngameUIVisible(gameplayStarted);
         if (gameplayStarted)
         {
@@ -202,6 +267,14 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void OnValidate()
     {
+        // Duplicated Inspector rows can share a managed reference.
+        var seen = new HashSet<EnemyDefinition>();
+        foreach (var entry in enemyTypes)
+        {
+            if (entry?.definition != null && !seen.Add(entry.definition))
+                entry.definition = entry.definition.Copy();
+        }
+
         if (!Application.isPlaying)
         {
             return;
@@ -518,7 +591,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         ConfigureStageInstance();
 
         SpawnPlayer(transform);
+    }
 
+    private void SpawnInitialObjects()
+    {
+        UpdateWave();
         for (int i = 0; i < startingEnemies; i++)
         {
             SpawnEnemy();
@@ -546,18 +623,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void ConfigureStageInstance()
     {
-        Transform stagePlane = stageRoot.Find("Primitive Plane Stage");
-        if (stagePlane != null)
-        {
-            //stagePlane.localPosition = Vector3.zero;
-            //stagePlane.localScale = Vector3.one * (fieldSize / 10f);
-            //stageCollider = stagePlane.GetComponent<Collider>();
-        }
-        else
-        {
-            stageCollider = stageRoot.GetComponentInChildren<Collider>();
-        }
-
         ConfigureEdgeMarker("North Edge", new Vector3(0f, -0.02f, fieldSize * 0.5f), new Vector3(fieldSize, 0.05f, 0.25f));
         ConfigureEdgeMarker("South Edge", new Vector3(0f, -0.02f, -fieldSize * 0.5f), new Vector3(fieldSize, 0.05f, 0.25f));
         ConfigureEdgeMarker("East Edge", new Vector3(fieldSize * 0.5f, -0.02f, 0f), new Vector3(0.25f, 0.05f, fieldSize));
@@ -607,7 +672,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         playerAgent = agent;
-        agent.Configure(this, false, maxHealth);
+        agent.Configure(this, maxHealth);
     }
 
     private void SpawnEnemy()
@@ -623,22 +688,28 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             position = MoveLocalPointAwayFromPlayer(position, 4f);
         }
 
-        GameObject enemy = InstantiateRequired(enemyTemplate, stageRoot.TransformPoint(position) + stageRoot.up * 1.1f, Quaternion.identity, transform);
-        enemy.name = "Enemy Sphere";
-        enemy.transform.localScale = Vector3.one * 0.95f;
+        EnemyDefinition definition = enemyTypes.Count == 0 ? null
+            : enemyTypes[UnityEngine.Random.Range(0, enemyTypes.Count)]?.definition;
+        CreateEnemy(definition ?? new CopperDefinition(), stageRoot.TransformPoint(position) + stageRoot.up * 1.1f);
+    }
 
-        RollingBallAgent agent = enemy.GetComponent<RollingBallAgent>();
-        Rigidbody body = enemy.GetComponent<Rigidbody>();
-        if (body == null || agent == null)
-        {
-            Debug.LogError("Enemy template must include Rigidbody and RollingBallAgent.", enemy);
-            Destroy(enemy);
-            return;
-        }
+    private EnemyBall CreateEnemy(EnemyDefinition definition, Vector3 position)
+    {
+        EnemyFactory instance = Instantiate(enemyTemplate, position, Quaternion.identity, transform);
+        instance.transform.localScale = Vector3.one * 0.95f;
+        EnemyBall enemy = instance.Create(definition, this, enemyHealth);
+        enemies.Add(enemy);
+        instance.gameObject.SetActive(true);
+        return enemy;
+    }
 
-        //ConfigureBallBody(body, 0.9f, 0.08f);
-        agent.Configure(this, true, enemyHealth);
-        enemies.Add(agent);
+    internal void SplitObsidian(ObsidianBall source, Vector3 direction)
+    {
+        Vector3 center = source.Body.position;
+        Vector3 velocity = source.Body.linearVelocity;
+        source.MakeShard(center + direction * 0.3f, velocity + direction * 2f);
+        var other = (ObsidianBall)CreateEnemy(source.Definition, center - direction * 0.3f);
+        other.MakeShard(center - direction * 0.3f, velocity - direction * 2f);
     }
 
     private void SpawnPickup()
@@ -766,7 +837,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         Vector3 playerPosition = playerBody.position;
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
-            RollingBallAgent enemy = enemies[i];
+            EnemyBall enemy = enemies[i];
             if (enemy == null)
             {
                 enemies.RemoveAt(i);
@@ -819,7 +890,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         Vector3 playerPosition = playerBody.position;
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
-            RollingBallAgent enemy = enemies[i];
+            EnemyBall enemy = enemies[i];
             if (enemy == null)
             {
                 enemies.RemoveAt(i);
@@ -846,9 +917,64 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
     }
 
+    private readonly List<(Transform mark, float expires, float damage)> gumMarks = new();
+    private readonly Stack<Transform> unusedMarks = new();
+
+    internal void LeaveGum(Vector3 localPoint, Renderer surface, GumArabicDefinition settings)
+    {
+        if (settings.lifetime <= 0f) return;
+        Transform mark;
+        if (unusedMarks.Count > 0)
+        {
+            mark = unusedMarks.Pop();
+            mark.gameObject.SetActive(true);
+        }
+        else
+        {
+            GameObject disk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disk.name = "Gum Arabic Trail";
+            disk.GetComponent<Collider>().enabled = false;
+            mark = disk.transform;
+            mark.SetParent(stageRoot, false);
+            mark.localScale = new Vector3(1f, 0.01f, 1f);
+            Renderer visual = disk.GetComponent<Renderer>();
+            visual.sharedMaterial = surface.sharedMaterial;
+            var properties = new MaterialPropertyBlock();
+            surface.GetPropertyBlock(properties);
+            visual.SetPropertyBlock(properties);
+        }
+        mark.localPosition = localPoint;
+        gumMarks.Add((mark, Time.time + settings.lifetime, settings.damagePerSecond));
+    }
+
+    private float GumDamagePerSecond()
+    {
+        if (gumMarks.Count == 0) return 0f;
+        Vector3 center = stageRoot.InverseTransformPoint(playerBody.position);
+        float damage = 0f;
+        // Different gum definitions can expire out of creation order.
+        for (int i = gumMarks.Count - 1; i >= 0; i--)
+        {
+            var entry = gumMarks[i];
+            if (entry.expires <= Time.time)
+            {
+                entry.mark.gameObject.SetActive(false);
+                unusedMarks.Push(entry.mark);
+                gumMarks[i] = gumMarks[^1];
+                gumMarks.RemoveAt(gumMarks.Count - 1);
+                continue;
+            }
+            Vector3 delta = center - entry.mark.localPosition;
+            float edge = Mathf.Max(0f, new Vector2(delta.x, delta.z).magnitude - 0.5f);
+            if (edge * edge + delta.y * delta.y <= 0.57f * 0.57f)
+                damage = Mathf.Max(damage, entry.damage);
+        }
+        return damage;
+    }
+
     private void UpdateHealthAndSpawns()
     {
-        health -= passiveHealthDrain * Time.deltaTime;
+        health -= (passiveHealthDrain + GumDamagePerSecond()) * Time.deltaTime;
         if (health <= 0f)
         {
             health = 0f;
@@ -857,6 +983,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         survivalTime += Time.deltaTime;
+        UpdateWave();
         UpdateSurvivalScore();
 
         if (enemySpawnPauseTimer > 0f)
@@ -923,15 +1050,26 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         enemySpawnTimer = 0f;
     }
 
+    private void UpdateWave()
+    {
+        int wave = enemyDifficultyStepSeconds > 0f
+            ? Mathf.FloorToInt(survivalTime / enemyDifficultyStepSeconds) + 1
+            : 1;
+        if (wave == CurrentWave) return;
+
+        CurrentWave = wave;
+        //Debug.Log($"Wave ({CurrentWave})");
+
+        WaveUI.instance.UpdateWave(wave);
+    }
+
     private void GetEnemySpawnSettings(out float currentInterval, out int currentBatchSize)
     {
         int baseBatchSize = Mathf.Max(1, enemySpawnBatchSize);
         int batchIncrease = Mathf.Max(1, enemySpawnBatchIncrease);
         int maxBatchSize = Mathf.Max(baseBatchSize, maxEnemySpawnBatchSize);
         int batchStepCount = Mathf.Max(1, ((maxBatchSize - baseBatchSize) / batchIncrease) + 1);
-        int difficultyStep = enemyDifficultyStepSeconds > 0f
-            ? Mathf.FloorToInt(survivalTime / enemyDifficultyStepSeconds)
-            : 0;
+        int difficultyStep = CurrentWave - 1;
 
         int batchStep = difficultyStep % batchStepCount;
         int intervalStep = difficultyStep / batchStepCount;
@@ -976,7 +1114,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         for (int i = enemies.Count - 1; i >= 0; i--)
         {
-            RollingBallAgent enemy = enemies[i];
+            EnemyBall enemy = enemies[i];
             if (enemy == null)
             {
                 enemies.RemoveAt(i);
@@ -1015,7 +1153,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     public bool IsStageCollider(Collider other)
     {
-        return other == stageCollider;
+        return other.transform.IsChildOf(stageRoot);
     }
 
     public void DamagePlayer(float amount)
@@ -1057,7 +1195,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         UpdateGameplayUI();
     }
 
-    public void DamageEnemy(RollingBallAgent enemy, float amount)
+    public void DamageEnemy(EnemyBall enemy, float amount)
     {
         if (enemy == null)
         {
@@ -1071,14 +1209,14 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
     }
 
-    private void DestroyEnemy(RollingBallAgent enemy, bool allowDrop, bool playEffectParticle)
+    internal void DestroyEnemy(EnemyBall enemy, bool allowDrop, bool playEffectParticle)
     {
         if (enemy == null)
         {
             return;
         }
 
-        enemies.Remove(enemy);
+        if (!enemies.Remove(enemy)) return;
         Vector3 dropPosition = enemy.transform.position;
         float destroyDelay = GameSfxPlayer.PlayEnemyDestroy(enemy);
         if (playEffectParticle)
@@ -1183,12 +1321,20 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
     }
 
+    internal bool ConsumePickup(HealthPickup pickup)
+    {
+        if (!pickups.Remove(pickup)) return false;
+        pickup.PlayEffectParticle();
+        Destroy(pickup.gameObject);
+        return true;
+    }
+
     public void NotifyPickupDestroyed(HealthPickup pickup)
     {
         pickups.Remove(pickup);
     }
 
-    public void HandleEnemyLanding(RollingBallAgent enemy, Vector3 previousVelocity)
+    public void HandleEnemyLanding(EnemyBall enemy, Vector3 previousVelocity)
     {
         if (enemy == null || previousVelocity.y > -landingDamageVelocity)
         {

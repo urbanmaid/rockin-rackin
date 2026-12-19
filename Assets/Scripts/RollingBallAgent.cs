@@ -1,33 +1,33 @@
 using UnityEngine;
 using UnityEngine.Audio;
 
-public sealed class RollingBallAgent : MonoBehaviour
+public class RollingBallAgent : MonoBehaviour
 {
     [SerializeField] private GameObject EffectParticle;
     [SerializeField] private float effectParticleLifetime = 1.5f;
     [SerializeField] private AudioSource sfxAudioSource;
 
-    private RockinRackinPrototype controller;
-    private bool isEnemy;
-    private Vector3 previousVelocity;
+    protected RockinRackinPrototype Controller { get; private set; }
+    protected bool PendingDestroy { get; private set; }
     private float pushRingOutScoreExpiresAt;
     private bool wasAffectedByPushForceField;
-    private bool pendingDestroy;
 
     public Rigidbody Body { get; private set; }
-    private Vector3 toPlayer = Vector3.zero;
     public float Health { get; set; }
-    public bool IsEnemy => isEnemy;
+    public bool IsEnemy => this is EnemyBall;
 
-    public void Configure(RockinRackinPrototype owner, bool enemy, float health)
+    public virtual void Configure(RockinRackinPrototype owner, float health, GameObject effect = null)
     {
-        controller = owner;
-        isEnemy = enemy;
+        Controller = owner;
+        if (effect != null)
+        {
+            EffectParticle = effect;
+        }
         Health = health;
         Body = GetComponent<Rigidbody>();
         pushRingOutScoreExpiresAt = float.NegativeInfinity;
         wasAffectedByPushForceField = false;
-        pendingDestroy = false;
+        PendingDestroy = false;
 
         if (EffectParticle != null)
         {
@@ -70,7 +70,7 @@ public sealed class RollingBallAgent : MonoBehaviour
 
     public void PrepareForDelayedDestroy()
     {
-        pendingDestroy = true;
+        PendingDestroy = true;
 
         if (Body != null)
         {
@@ -109,72 +109,6 @@ public sealed class RollingBallAgent : MonoBehaviour
         Vector3 planarVelocity = Body.linearVelocity;
         planarVelocity.y = 0f;
         return planarVelocity.sqrMagnitude >= minimumPlanarSpeed * minimumPlanarSpeed;
-    }
-
-    private void FixedUpdate()
-    {
-        if (pendingDestroy)
-        {
-            return;
-        }
-
-        if (Body == null)
-        {
-            return;
-        }
-
-        previousVelocity = Body.linearVelocity;
-
-        if (!isEnemy || controller == null || controller.PlayerBody == null)
-        {
-            return;
-        }
-
-        toPlayer = controller.PlayerBody.position - Body.position;
-        toPlayer.y = 0f;
-        if (toPlayer.sqrMagnitude > 0.2f)
-        {
-            Body.AddForce(toPlayer.normalized * controller.EnemyHomingForce, ForceMode.Acceleration);
-        }
-    }
-
-    private void OnCollisionEnter(Collision collision)
-    {
-        if (controller == null || pendingDestroy)
-        {
-            return;
-        }
-
-        if (isEnemy && controller.IsStageCollider(collision.collider))
-        {
-            controller.HandleEnemyLanding(this, previousVelocity);
-        }
-
-        TryDamagePlayer(collision.collider);
-    }
-
-    private void OnCollisionStay(Collision collision)
-    {
-        if (pendingDestroy)
-        {
-            return;
-        }
-
-        TryDamagePlayer(collision.collider);
-    }
-
-    private void TryDamagePlayer(Collider other)
-    {
-        if (controller == null || isEnemy || pendingDestroy)
-        {
-            return;
-        }
-
-        RollingBallAgent otherBall = other.GetComponent<RollingBallAgent>();
-        if (otherBall != null && otherBall.isEnemy)
-        {
-            controller.DamagePlayer(controller.ContactDamage);
-        }
     }
 
     private void CacheSfxAudioSource()
