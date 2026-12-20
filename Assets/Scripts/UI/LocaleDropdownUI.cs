@@ -64,7 +64,6 @@ public sealed class LocaleDropdownUI : MonoBehaviour
         yield return LocalizationSettings.InitializationOperation;
 
         RefreshLocaleOptions();
-        ApplySavedLocale();
         SyncDropdownValue(LocalizationSettings.SelectedLocale);
         BindDropdown();
     }
@@ -94,24 +93,6 @@ public sealed class LocaleDropdownUI : MonoBehaviour
         }
 
         localeDropdown.AddOptions(options);
-    }
-
-    private void ApplySavedLocale()
-    {
-        if (!saveSelectedLocale || string.IsNullOrWhiteSpace(playerPrefsKey) || !PlayerPrefs.HasKey(playerPrefsKey))
-        {
-            return;
-        }
-
-        string savedLocaleCode = PlayerPrefs.GetString(playerPrefsKey);
-        for (int i = 0; i < locales.Count; i++)
-        {
-            if (locales[i].Identifier.Code == savedLocaleCode)
-            {
-                LocalizationSettings.SelectedLocale = locales[i];
-                return;
-            }
-        }
     }
 
     private void BindDropdown()

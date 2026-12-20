@@ -32,6 +32,7 @@ public sealed class GameBgmPlayer : MonoBehaviour
     private Coroutine fadeRoutine;
     private Coroutine volumeRoutine;
     private BgmMode currentMode = BgmMode.None;
+    private bool audioReady;
     private int lastGameplayMusicIndex = -1;
     private float currentVolumeMultiplier = 1f;
 
@@ -45,6 +46,14 @@ public sealed class GameBgmPlayer : MonoBehaviour
 
         Instance = this;
         CacheAudioSource();
+    }
+
+    private void Start()
+    {
+        if (Instance != this) return;
+        // Apply mixer parameters in Start, after Awake and before the first playback.
+        AudioMixerSettingController.ApplyStartupVolumes();
+        audioReady = true;
         PlayRequestedMode();
     }
 
@@ -81,6 +90,7 @@ public sealed class GameBgmPlayer : MonoBehaviour
 
     private void PlayRequestedMode()
     {
+        if (!audioReady) return;
         switch (requestedMode)
         {
             case BgmMode.MainMenu:

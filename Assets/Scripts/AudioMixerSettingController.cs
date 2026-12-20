@@ -31,7 +31,16 @@ public sealed class AudioMixerSettingController : MonoBehaviour
     {
         CacheReferences();
         SetupSlider();
-        SetValue(GetInitialValue(), false);
+        CurrentValue = GetInitialValue();
+    }
+
+    internal static void ApplyStartupVolumes()
+    {
+        // Both the main menu and the pause menu keep their settings panels inactive.
+        foreach (var control in FindObjectsByType<AudioMixerSettingController>(FindObjectsInactive.Include))
+        {
+            control.ApplyMixerVolume(Mathf.Clamp(control.GetInitialValue(), 0, 100));
+        }
     }
 
     private void OnEnable()
@@ -44,7 +53,7 @@ public sealed class AudioMixerSettingController : MonoBehaviour
             volumeSlider.onValueChanged.AddListener(OnSliderValueChanged);
         }
 
-        SetValue(CurrentValue, false);
+        RefreshDisplay(saveToPlayerPrefs ? GetInitialValue() : CurrentValue);
     }
 
     private void OnDisable()
@@ -57,12 +66,18 @@ public sealed class AudioMixerSettingController : MonoBehaviour
 
     public void SetValue(float value)
     {
-        SetValue(Mathf.RoundToInt(value), true);
+        SetValue(Mathf.RoundToInt(value));
     }
 
     public void SetValue(int value)
     {
-        SetValue(value, true);
+        RefreshDisplay(value);
+        ApplyMixerVolume(CurrentValue);
+        if (saveToPlayerPrefs && !string.IsNullOrWhiteSpace(playerPrefsKey))
+        {
+            PlayerPrefs.SetInt(playerPrefsKey, CurrentValue);
+            PlayerPrefs.Save();
+        }
     }
 
     private void OnSliderValueChanged(float value)
@@ -70,7 +85,7 @@ public sealed class AudioMixerSettingController : MonoBehaviour
         SetValue(value);
     }
 
-    private void SetValue(int value, bool persist)
+    private void RefreshDisplay(int value)
     {
         CurrentValue = Mathf.Clamp(value, 0, 100);
 
@@ -79,14 +94,7 @@ public sealed class AudioMixerSettingController : MonoBehaviour
             volumeSlider.SetValueWithoutNotify(CurrentValue);
         }
 
-        ApplyMixerVolume(CurrentValue);
         UpdateValueText(CurrentValue);
-
-        if (persist && saveToPlayerPrefs && !string.IsNullOrWhiteSpace(playerPrefsKey))
-        {
-            PlayerPrefs.SetInt(playerPrefsKey, CurrentValue);
-            PlayerPrefs.Save();
-        }
     }
 
     private int GetInitialValue()
