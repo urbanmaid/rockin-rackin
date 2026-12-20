@@ -7,6 +7,8 @@ public abstract class EnemyBall : RollingBallAgent
     private Vector3 previousVelocity;
     private bool landedThisStep;
     protected abstract Color Tint { get; }
+    internal virtual float LandingDamageMultiplier => 1f;
+    protected virtual float HomingMultiplier => 1f;
     protected virtual float DamageMultiplier => 1f;
 
     public override void Configure(RockinRackinPrototype owner, float health, GameObject effect = null)
@@ -28,7 +30,7 @@ public abstract class EnemyBall : RollingBallAgent
         toPlayer.y = 0f;
         if (toPlayer.sqrMagnitude > 0.2f)
         {
-            Body.AddForce(toPlayer.normalized * Controller.EnemyHomingForce, ForceMode.Acceleration);
+            Body.AddForce(toPlayer.normalized * Controller.EnemyHomingForce * HomingMultiplier, ForceMode.Acceleration);
         }
         ApplyForces();
     }

@@ -48,7 +48,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private List<EnemyEntry> enemyTypes = new()
     {
         new(new CopperDefinition()), new(new GumArabicDefinition()), new(new LeadDefinition()),
-        new(new ObsidianDefinition()), new(new MagnetiteDefinition()), new(new QuartzDefinition())
+        new(new ObsidianDefinition()), new(new MagnetiteDefinition()), new(new QuartzDefinition()),
+        new(new CoconutDefinition()), new(new AmberDefinition()), new(new LithiumDefinition()), new(new SandstoneDefinition())
     };
     private int startingEnemies = 10;
     private int maxEnemies = 24;
@@ -92,6 +93,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     internal IReadOnlyList<EnemyBall> Enemies => enemies;
     internal Transform Stage => stageRoot;
+    internal IReadOnlyList<HealthPickup> Pickups => pickups;
     [SerializeField] private GameObject healthPickupTemplate;
 
     [Header("Runtime Flow")]
@@ -371,6 +373,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         UpdateTilt();
+        ApplySurfaceMarks();
     }
 
     private void BuildInputActions()
@@ -975,64 +978,75 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
     }
 
-    private readonly List<(Transform mark, float expires, float damage)> gumMarks = new();
+    private readonly List<(Transform mark, float expires, float radius, float drag, bool lockHeading)> marks = new();
     private readonly Stack<Transform> unusedMarks = new();
 
-    internal void LeaveGum(Vector3 localPoint, Renderer surface, GumArabicDefinition settings)
+    private MaterialPropertyBlock markProperties;
+    private Vector3 lockedHeading;
+
+    internal void LeaveMark(Vector3 localPoint, EnemyBall source, float lifetime, float radius, float drag)
     {
-        if (settings.lifetime <= 0f) return;
-        Transform mark;
-        if (unusedMarks.Count > 0)
-        {
-            mark = unusedMarks.Pop();
-            mark.gameObject.SetActive(true);
-        }
-        else
+        if (lifetime <= 0f) return;
+        if (!unusedMarks.TryPop(out Transform mark))
         {
             GameObject disk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disk.name = "Gum Arabic Trail";
             disk.GetComponent<Collider>().enabled = false;
             mark = disk.transform;
             mark.SetParent(stageRoot, false);
-            mark.localScale = new Vector3(1f, 0.01f, 1f);
-            Renderer visual = disk.GetComponent<Renderer>();
-            visual.sharedMaterial = surface.sharedMaterial;
-            var properties = new MaterialPropertyBlock();
-            surface.GetPropertyBlock(properties);
-            visual.SetPropertyBlock(properties);
         }
+        Renderer surface = source.GetComponent<Renderer>();
+        Renderer visual = mark.GetComponent<Renderer>();
+        visual.sharedMaterial = surface.sharedMaterial;
+        markProperties ??= new MaterialPropertyBlock();
+        surface.GetPropertyBlock(markProperties);
+        visual.SetPropertyBlock(markProperties);
+        mark.localScale = new Vector3(radius * 2f, 0.01f, radius * 2f);
         mark.localPosition = localPoint;
-        gumMarks.Add((mark, Time.time + settings.lifetime, settings.damagePerSecond));
+        mark.gameObject.SetActive(true);
+        marks.Add((mark, Time.time + lifetime, radius, drag, source is CoconutBall));
     }
 
-    private float GumDamagePerSecond()
+    private void ApplySurfaceMarks()
     {
-        if (gumMarks.Count == 0) return 0f;
+        if (marks.Count == 0 || playerBody == null) return;
         Vector3 center = stageRoot.InverseTransformPoint(playerBody.position);
-        float damage = 0f;
-        // Different gum definitions can expire out of creation order.
-        for (int i = gumMarks.Count - 1; i >= 0; i--)
+        float drag = 0f;
+        bool lockHeading = false;
+        for (int i = marks.Count - 1; i >= 0; i--)
         {
-            var entry = gumMarks[i];
+            var entry = marks[i];
             if (entry.expires <= Time.time)
             {
                 entry.mark.gameObject.SetActive(false);
                 unusedMarks.Push(entry.mark);
-                gumMarks[i] = gumMarks[^1];
-                gumMarks.RemoveAt(gumMarks.Count - 1);
+                marks[i] = marks[^1];
+                marks.RemoveAt(marks.Count - 1);
                 continue;
             }
             Vector3 delta = center - entry.mark.localPosition;
-            float edge = Mathf.Max(0f, new Vector2(delta.x, delta.z).magnitude - 0.5f);
-            if (edge * edge + delta.y * delta.y <= 0.57f * 0.57f)
-                damage = Mathf.Max(damage, entry.damage);
+            float edge = Mathf.Max(0f, new Vector2(delta.x, delta.z).magnitude - entry.radius);
+            if (edge * edge + delta.y * delta.y > 0.57f * 0.57f) continue;
+            drag = Mathf.Max(drag, entry.drag);
+            lockHeading |= entry.lockHeading;
         }
-        return damage;
+
+        if (!lockHeading) lockedHeading = Vector3.zero;
+        if (!lockHeading && drag <= 0f) return;
+        // Preserve vertical motion and lock heading relative to the tilting plate.
+        Vector3 velocity = stageRoot.InverseTransformDirection(playerBody.linearVelocity);
+        Vector3 planar = new Vector3(velocity.x, 0f, velocity.z);
+        if (lockHeading)
+        {
+            if (lockedHeading == Vector3.zero) lockedHeading = planar.normalized;
+            planar = lockedHeading * planar.magnitude;
+        }
+        planar *= Mathf.Exp(-drag * Time.fixedDeltaTime);
+        playerBody.linearVelocity = stageRoot.TransformDirection(planar + Vector3.up * velocity.y);
     }
 
     private void UpdateHealthAndSpawns()
     {
-        health -= (passiveHealthDrain + GumDamagePerSecond()) * Time.deltaTime;
+        health -= passiveHealthDrain * Time.deltaTime;
         if (health <= 0f)
         {
             health = 0f;
@@ -1464,7 +1478,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             damage *= 1.8f;
         }
 
-        DamageEnemy(enemy, damage);
+        DamageEnemy(enemy, damage * enemy.LandingDamageMultiplier);
     }
 
     private void OpenUpgradeChoices()

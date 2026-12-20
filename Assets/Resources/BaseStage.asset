@@ -20,6 +20,8 @@ MonoBehaviour:
   enemyTypes:
   - definition:
       rid: 1209134457788301380
+  - definition:
+      rid: 1209134500708352070
   difficultyData:
     startingEnemies: 2
     maxEnemies: 6
@@ -50,3 +52,9 @@ MonoBehaviour:
     - rid: 1209134457788301380
       type: {class: CopperDefinition, ns: , asm: Assembly-CSharp}
       data: 
+    - rid: 1209134500708352070
+      type: {class: SandstoneDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        lifetime: 10
+        radius: 2.5
+        drag: 4

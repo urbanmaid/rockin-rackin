@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum EnemyKind { Copper, GumArabic, Lead, Obsidian, Magnetite, Quartz }
+public enum EnemyKind { Copper, GumArabic, Lead, Obsidian, Magnetite, Quartz, Coconut, Amber, Lithium, Sandstone }
 
 [RequireComponent(typeof(Rigidbody), typeof(SphereCollider))]
 public sealed class EnemyFactory : MonoBehaviour
@@ -16,6 +16,10 @@ public sealed class EnemyFactory : MonoBehaviour
             EnemyKind.Obsidian => gameObject.AddComponent<ObsidianBall>(),
             EnemyKind.Magnetite => gameObject.AddComponent<MagnetiteBall>(),
             EnemyKind.Quartz => gameObject.AddComponent<QuartzBall>(),
+            EnemyKind.Coconut => gameObject.AddComponent<CoconutBall>(),
+            EnemyKind.Amber => gameObject.AddComponent<AmberBall>(),
+            EnemyKind.Lithium => gameObject.AddComponent<LithiumBall>(),
+            EnemyKind.Sandstone => gameObject.AddComponent<SandstoneBall>(),
             _ => gameObject.AddComponent<CopperBall>()
         };
         gameObject.name = definition.Kind.ToString();

@@ -20,5 +20,15 @@ public sealed class MagnetiteBall : EnemyBall
                 other.Body.AddForce(delta.normalized * Settings.acceleration, ForceMode.Acceleration);
             }
         }
+
+        // Pickups are kinematic children of the plate. Keep them on its surface.
+        foreach (var pickup in Controller.Pickups)
+        {
+            if (pickup == null) continue;
+            Vector3 delta = Body.position - pickup.transform.position;
+            if (delta.sqrMagnitude >= range * range) continue;
+            Vector3 planar = Vector3.ProjectOnPlane(delta, Controller.Stage.up);
+            pickup.transform.position += Vector3.ClampMagnitude(planar, Settings.pickupSpeed * Time.fixedDeltaTime);
+        }
     }
 }

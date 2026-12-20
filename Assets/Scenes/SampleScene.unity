@@ -1143,7 +1143,7 @@ MonoBehaviour:
       type: {class: GumArabicDefinition, ns: , asm: Assembly-CSharp}
       data:
         lifetime: 4
-        damagePerSecond: 2
+        drag: 4
     - rid: 3
       type: {class: LeadDefinition, ns: , asm: Assembly-CSharp}
       data:
@@ -1158,13 +1158,15 @@ MonoBehaviour:
       data:
         range: 4
         acceleration: 8
+        pickupSpeed: 3
         damageMultiplier: 0.3
     - rid: 6
       type: {class: QuartzDefinition, ns: , asm: Assembly-CSharp}
       data:
         growthPerPickup: 0.15
         growthThreshold: 1.55
-        growthFalloff: 4
+        growthInterval: 0.6
+        intervalMultiplier: 0.5
 --- !u!1 &1622754762 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 3003139195875199838, guid: aa8a3e68d5d7293479ab1795db55654c, type: 3}
