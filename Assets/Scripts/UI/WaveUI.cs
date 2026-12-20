@@ -39,7 +39,7 @@ public class WaveUI : MonoBehaviour
         // Show
         yield return StartCoroutine(ChangeOpacity(true));
         // Wait
-        yield return new WaitForSecondsRealtime(duration);
+        yield return new WaitForSeconds(duration);
         // Hide
         yield return StartCoroutine(ChangeOpacity(false));
     }
@@ -52,10 +52,17 @@ public class WaveUI : MonoBehaviour
         // Change with incremental move
         while (opacity != targetOpacity)
         {
+            // Leave the hidden CanvasGroup untouched while the game is paused.
+            if (Time.timeScale == 0f)
+            {
+                yield return null;
+                continue;
+            }
+
             opacity = Mathf.MoveTowards(
                 opacity,
                 targetOpacity,
-                Time.unscaledDeltaTime / durationTransition
+                Time.deltaTime / durationTransition
             );
 
             canvasGroup.alpha = opacity;

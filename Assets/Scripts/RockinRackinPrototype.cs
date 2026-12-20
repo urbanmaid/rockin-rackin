@@ -111,6 +111,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private UpgradeItemDictionary upgradeItemSprite;
     [SerializeField] private GameOverUI gameOverUI;
     [SerializeField] private GameObject pausePrefab;
+    [SerializeField] private IngameUILayer ingameUILayer;
     private PauseUI pauseUI;
     private bool paused;
     private int resumedFrame = -1;
@@ -334,7 +335,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         if (pauseUI != null && pauseAction.WasPressedThisFrame())
         {
-            if (paused)
+            if (paused && pauseUI.SettingsOpen)
+            {
+                pauseUI.CloseSettings();
+            }
+            else if (paused)
             {
                 ResumeGame();
             }
@@ -342,6 +347,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             {
                 paused = true;
                 Time.timeScale = 0f;
+                ingameUILayer?.Hide();
                 pauseUI.Show();
             }
             return;
@@ -1618,6 +1624,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         paused = false;
         resumedFrame = Time.frameCount;
         pauseUI.gameObject.SetActive(false);
+        ingameUILayer?.Restore();
         Time.timeScale = 1f;
     }
 
