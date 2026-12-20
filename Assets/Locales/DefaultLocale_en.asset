@@ -248,6 +248,26 @@ MonoBehaviour:
     m_Localized: Language
     m_Metadata:
       m_Items: []
+  - m_Id: 45703573903118336
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45703673807245312
+    m_Localized: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45703827058724864
+    m_Localized: Retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45704008437207040
+    m_Localized: Menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45704742239080448
+    m_Localized: Progress Status
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds: []

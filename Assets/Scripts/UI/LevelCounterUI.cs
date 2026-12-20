@@ -8,7 +8,7 @@ public sealed class LevelCounterUI : MonoBehaviour
 
     public void UpdateLevel(int level, int currentPoints, int nextLevelPoints)
     {
-        SetText(levelText, $"Level {level}");
+        SetText(levelText, $"Lvl. {level}");
         SetText(levelProgressText, $"{currentPoints} / {nextLevelPoints}");
     }
 

@@ -169,6 +169,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     public float EnemyHomingForce => enemyHomingForce * Mathf.Pow(Mathf.Max(0.01f, enemyHomingForceMultiplierPerMinute), survivalTime / 60f);
     public float ContactDamage => contactDamage;
     public bool HasGameplayStarted => gameplayStarted;
+    public StageDefiner CurrentStage => stageDefiner;
     public int CurrentWave { get; private set; }
 
     /// <summary>Apply the selected stage before BeginGame, or before Awake for auto-start.</summary>
@@ -253,7 +254,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         if (pausePrefab != null)
         {
             pauseUI = Instantiate(pausePrefab, transform).GetComponentInChildren<PauseUI>(true);
-            pauseUI.Initialize(ResumeGame, RestartFromPause, ReturnToMainMenu);
+            pauseUI.Initialize(this, ResumeGame, RestartFromPause, ReturnToMainMenu);
         }
         BuildScene();
         if (gameplayStarted) SpawnInitialObjects();
@@ -503,13 +504,15 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private void UpdateGraphicUI()
     {
         healthUI?.UpdateHealth(health, maxHealth, enablePushAbility, pushCooldownTimer, pushCooldownSeconds);
-        levelCounterUI?.UpdateLevel(level, upgradePoints, nextUpgradeScore);
-        if (waveCounterDirty && waveCounterUI != null)
-        {
-            waveCounterUI.UpdateWave(CurrentWave, waveEnemiesDefeated, waveEnemyTarget);
-            waveCounterDirty = false;
-        }
+        RefreshCounters(levelCounterUI, waveCounterDirty ? waveCounterUI : null);
+        if (waveCounterUI != null) waveCounterDirty = false;
         timeScoreUI?.UpdateTimeScore(survivalTime, totalScore);
+    }
+
+    internal void RefreshCounters(LevelCounterUI levelCounter, WaveCounterUI waveCounter)
+    {
+        if (levelCounter != null) levelCounter.UpdateLevel(level, upgradePoints, nextUpgradeScore);
+        if (waveCounter != null) waveCounter.UpdateWave(CurrentWave, waveEnemiesDefeated, waveEnemyTarget);
     }
 
     private void DrawFallbackStatusUI()
@@ -1623,7 +1626,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         if (!paused) return;
         paused = false;
         resumedFrame = Time.frameCount;
-        pauseUI.gameObject.SetActive(false);
+        pauseUI.Hide();
         ingameUILayer?.Restore();
         Time.timeScale = 1f;
     }

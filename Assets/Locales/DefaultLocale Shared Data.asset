@@ -203,6 +203,26 @@ MonoBehaviour:
     m_Key: ingame.gameover.menu
     m_Metadata:
       m_Items: []
+  - m_Id: 45703573903118336
+    m_Key: ingame.paused.title
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45703673807245312
+    m_Key: ingame.paused.list.continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45703827058724864
+    m_Key: ingame.paused.list.retry
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45704008437207040
+    m_Key: ingame.paused.list.menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 45704742239080448
+    m_Key: ingame.score.status
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:
