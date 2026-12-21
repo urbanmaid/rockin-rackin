@@ -1,16 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 public class StageCoor : MonoBehaviour
 {
-    // Start is called once before the first execution of Update after the MonoBehaviour is created
-    void Start()
-    {
-        
-    }
+    [SerializeField] internal StageDefiner stage;
+    [SerializeField, HideInInspector] internal List<StageCoor> next = new();
 
-    // Update is called once per frame
-    void Update()
-    {
-        
-    }
+    public StageDefiner Stage => stage;
+    public IReadOnlyList<StageCoor> Next => next;
 }

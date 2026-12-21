@@ -1131,7 +1131,7 @@ MonoBehaviour:
   gameOverUI: {fileID: 1864266611}
   pausePrefab: {fileID: 7117717226943321475, guid: 6a663ff7652607b438a03ec658d09c8c, type: 3}
   ingameUILayer: {fileID: 947764984}
-  mainMenuSceneName: SampleScene
+  mainMenuSceneName: MainGameplayScene
   localizationTableName: DefaultLocale
   references:
     version: 2
