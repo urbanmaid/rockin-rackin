@@ -12,11 +12,16 @@ public class StageDefiner : ScriptableObject
     public LocalizationAsset descriptionLocale;
     public string description;
 
+    public LocalizationAsset themeLocale;
+    public string theme;
+    public GameObject themeBG;
+
     public Image bgImage;
 
     [Header("Enemies")]
     public List<EnemyEntry> enemyTypes = new();
     public Difficulty difficultyData = new();
+
 }
 
 [Serializable]

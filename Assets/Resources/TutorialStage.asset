@@ -16,6 +16,9 @@ MonoBehaviour:
   title: Base Stage
   descriptionLocale: {fileID: 0}
   description: Base Stage of this game
+  themeLocale: {fileID: 0}
+  theme: Academy
+  themeBG: {fileID: 0}
   bgImage: {fileID: 0}
   enemyTypes:
   - definition:
