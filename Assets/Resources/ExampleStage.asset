@@ -25,6 +25,8 @@ MonoBehaviour:
       rid: 1209134457788301380
   - definition:
       rid: 1209134500708352070
+  - definition:
+      rid: 1209134537607479366
   difficultyData:
     startingEnemies: 2
     maxEnemies: 6
@@ -61,3 +63,9 @@ MonoBehaviour:
         lifetime: 10
         radius: 2.5
         drag: 4
+    - rid: 1209134537607479366
+      type: {class: LithiumDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        massMultiplier: 0.25
+        homingMultiplier: 2
+        damageMultiplier: 0.25

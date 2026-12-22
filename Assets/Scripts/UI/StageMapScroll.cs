@@ -15,6 +15,8 @@ public sealed class StageMapScroll : MonoBehaviour
     [SerializeField, Min(0.01f)] private float focusDuration = 0.25f;
 
     private StageCoor focusTarget;
+    private StageCoor focusedStage;
+    public event System.Action<StageCoor> StageConfirmed;
     private Vector3 focusStart;
     private float focusElapsed;
 
@@ -27,6 +29,7 @@ public sealed class StageMapScroll : MonoBehaviour
     {
         dragging = null;
         focusTarget = null;
+        focusedStage = null;
     }
 
     private void BeginFocus()
@@ -67,15 +70,30 @@ public sealed class StageMapScroll : MonoBehaviour
     {
         if (mapCamera == null || map == null) return;
         var keys = Keyboard.current;
+        if (focusedStage && (!focusedStage.isActiveAndEnabled ||
+            (transform.position - focusedStage.transform.position).sqrMagnitude > 0.01f * 0.01f))
+            focusedStage = null;
+
         if (focusTarget == null && keys != null && keys.spaceKey.wasPressedThisFrame)
+        {
+            if (focusedStage && StageConfirmed != null)
+            {
+                StageConfirmed.Invoke(focusedStage);
+                return;
+            }
             BeginFocus();
+        }
 
         if (focusTarget != null && focusTarget.isActiveAndEnabled)
         {
             focusElapsed += Time.unscaledDeltaTime;
             float t = Mathf.Clamp01(focusElapsed / Mathf.Max(0.01f, focusDuration));
             transform.position = Vector3.Lerp(focusStart, focusTarget.transform.position, t);
-            if (t >= 1f) focusTarget = null;
+            if (t >= 1f)
+            {
+                focusedStage = focusTarget;
+                focusTarget = null;
+            }
             return;
         }
         focusTarget = null;
