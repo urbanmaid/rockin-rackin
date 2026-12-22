@@ -12,19 +12,20 @@ public sealed class StageSelectionLayerController : MonoBehaviour
     {
         scroll = GetComponent<StageMapScroll>();
         scroll.StageConfirmed += ShowStage;
+        scroll.FocusLost += ShowNormal;
         ShowNormal();
     }
 
     private void OnDisable()
     {
         scroll.StageConfirmed -= ShowStage;
+        scroll.FocusLost -= ShowNormal;
         if (SelectedStage) ShowNormal();
     }
 
     private void ShowStage(StageCoor stage)
     {
         SelectedStage = stage;
-        scroll.SetScrollingEnabled(false);
         layerNormal.gameObject.SetActive(false);
         layerFocusedOnStage.gameObject.SetActive(true);
     }
@@ -34,12 +35,12 @@ public sealed class StageSelectionLayerController : MonoBehaviour
         SelectedStage = null;
         layerFocusedOnStage.gameObject.SetActive(false);
         layerNormal.gameObject.SetActive(true);
-        scroll.SetScrollingEnabled(true);
+        scroll.ClearFocus();
     }
 
     private void Update()
     {
-        if (!scroll.enabled && layerFocusedOnStage.gameObject.activeSelf &&
+        if (layerFocusedOnStage.gameObject.activeSelf &&
             (!SelectedStage || Keyboard.current?.escapeKey.wasPressedThisFrame == true))
             ShowNormal();
     }

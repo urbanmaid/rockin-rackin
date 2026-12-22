@@ -17,6 +17,8 @@ public sealed class StageMapScroll : MonoBehaviour
     private StageCoor focusTarget;
     private StageCoor focusedStage;
     public event System.Action<StageCoor> StageConfirmed;
+    public event System.Action FocusLost;
+    private bool confirmed;
     private Vector3 focusStart;
     private float focusElapsed;
 
@@ -28,8 +30,24 @@ public sealed class StageMapScroll : MonoBehaviour
     private void OnDisable()
     {
         dragging = null;
+        ClearFocus();
+    }
+
+    public void ClearFocus()
+    {
         focusTarget = null;
         focusedStage = null;
+        confirmed = false;
+    }
+
+    private void CheckFocus()
+    {
+        if (!confirmed && !focusedStage) return;
+        if (focusedStage && focusedStage.isActiveAndEnabled &&
+            (transform.position - focusedStage.transform.position).sqrMagnitude <= 0.01f * 0.01f) return;
+        bool notify = confirmed;
+        ClearFocus();
+        if (notify) FocusLost?.Invoke();
     }
 
     private void BeginFocus()
@@ -59,44 +77,33 @@ public sealed class StageMapScroll : MonoBehaviour
 
     private void Move(Vector2 delta)
     {
+        if (delta == Vector2.zero) return;
         // Clamp the view center, accounting for the perspective camera's offset.
         Vector3 center = MapPoint(mapCamera.pixelRect.center);
         delta.x = Mathf.Clamp(center.x + delta.x, centerBounds.xMin, centerBounds.xMax) - center.x;
         delta.y = Mathf.Clamp(center.y + delta.y, centerBounds.yMin, centerBounds.yMax) - center.y;
         transform.position += map.TransformVector(delta);
+        focusTarget = null;
+        CheckFocus();
     }
 
     private void LateUpdate()
     {
         if (mapCamera == null || map == null) return;
         var keys = Keyboard.current;
-        if (focusedStage && (!focusedStage.isActiveAndEnabled ||
-            (transform.position - focusedStage.transform.position).sqrMagnitude > 0.01f * 0.01f))
-            focusedStage = null;
+        CheckFocus();
 
-        if (focusTarget == null && keys != null && keys.spaceKey.wasPressedThisFrame)
+        if (!confirmed && focusTarget == null && keys != null && keys.spaceKey.wasPressedThisFrame)
         {
             if (focusedStage && StageConfirmed != null)
             {
+                confirmed = true;
                 StageConfirmed.Invoke(focusedStage);
                 return;
             }
             BeginFocus();
         }
 
-        if (focusTarget != null && focusTarget.isActiveAndEnabled)
-        {
-            focusElapsed += Time.unscaledDeltaTime;
-            float t = Mathf.Clamp01(focusElapsed / Mathf.Max(0.01f, focusDuration));
-            transform.position = Vector3.Lerp(focusStart, focusTarget.transform.position, t);
-            if (t >= 1f)
-            {
-                focusedStage = focusTarget;
-                focusTarget = null;
-            }
-            return;
-        }
-        focusTarget = null;
         var pointer = Pointer.current;
         bool overUI = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
         if (dragging == null && pointer != null && pointer.press.wasPressedThisFrame && !overUI)
@@ -131,6 +138,15 @@ public sealed class StageMapScroll : MonoBehaviour
             if (keys != null && keys.shiftKey.isPressed) wheel = new Vector2(wheel.y, 0);
             delta += Vector2.ClampMagnitude(wheel, 1f) * wheelStep;
         }
-        if (delta != Vector2.zero) Move(delta);
+        Move(delta);
+        if (focusTarget != null && focusTarget.isActiveAndEnabled)
+        {
+            focusElapsed += Time.unscaledDeltaTime;
+            float t = Mathf.Clamp01(focusElapsed / Mathf.Max(0.01f, focusDuration));
+            transform.position = Vector3.Lerp(focusStart, focusTarget.transform.position, t);
+            if (t < 1f) return;
+            focusedStage = focusTarget;
+        }
+        focusTarget = null;
     }
 }

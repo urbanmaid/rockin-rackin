@@ -79,3 +79,9 @@ public class Difficulty
     [Tooltip("플레이어가 회복 포인트 하나를 획득할 때 회복하는 체력입니다. 최대 체력을 초과하지 않습니다.")]
     public float healthRestore = 16f;
 }
+
+[Serializable]
+public abstract class Achievement // 개별 성과 데이터
+{
+    
+}
