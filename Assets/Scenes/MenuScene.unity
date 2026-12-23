@@ -2589,6 +2589,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::StageSelectionLayerController
   layerNormal: {fileID: 1912356946}
   layerFocusedOnStage: {fileID: 858928305}
+  startButton: {fileID: 552307074}
 --- !u!4 &1736077025 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3420498187516035255, guid: 657f00257d055d848ace16724814caa2, type: 3}

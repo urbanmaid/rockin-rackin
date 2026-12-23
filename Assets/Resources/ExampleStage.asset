@@ -20,7 +20,7 @@ MonoBehaviour:
   theme: Example Theme
   themeBG: {fileID: 0}
   minimumScoreToClear: 1000
-  clearWave: 3
+  clearWave: 12
   achievements:
   - kind: 2
     target: 400
@@ -34,7 +34,7 @@ MonoBehaviour:
   bgImage: {fileID: 0}
   enemyTypes:
   - definition:
-      rid: 1209134457788301380
+      rid: 1209134562104836164
   - definition:
       rid: 1209134500708352070
   - definition:
@@ -66,9 +66,6 @@ MonoBehaviour:
   references:
     version: 2
     RefIds:
-    - rid: 1209134457788301380
-      type: {class: CopperDefinition, ns: , asm: Assembly-CSharp}
-      data: 
     - rid: 1209134500708352070
       type: {class: SandstoneDefinition, ns: , asm: Assembly-CSharp}
       data:
@@ -81,3 +78,10 @@ MonoBehaviour:
         massMultiplier: 0.25
         homingMultiplier: 2
         damageMultiplier: 0.25
+    - rid: 1209134562104836164
+      type: {class: QuartzDefinition, ns: , asm: Assembly-CSharp}
+      data:
+        growthPerPickup: 0.15
+        growthThreshold: 1.55
+        growthInterval: 0.6
+        intervalMultiplier: 0.5

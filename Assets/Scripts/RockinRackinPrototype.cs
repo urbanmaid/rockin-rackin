@@ -7,6 +7,27 @@ using UnityEngine;
 
 public sealed class RockinRackinPrototype : MonoBehaviour
 {
+    private const string GameplayScene = "MainGameplayScene";
+    private static StageDefiner pendingStage;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetSelection() => pendingStage = null;
+
+    public static bool LoadStage(StageDefiner stage)
+    {
+        if (!stage || stage.difficultyData == null || pendingStage) return false;
+        if (!Application.CanStreamedLevelBeLoaded(GameplayScene))
+        {
+            Debug.LogError($"Missing gameplay scene in Build Settings: {GameplayScene}");
+            return false;
+        }
+
+        pendingStage = stage;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(GameplayScene);
+        return true;
+    }
+
     [Header("Stage")]
     [SerializeField] private StageDefiner stageDefiner;
     [SerializeField] private float fieldSize = 26f;
@@ -247,6 +268,12 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private void Awake()
     {
         Physics.gravity = new Vector3(0f, -16f, 0f);
+        if (pendingStage && gameObject.scene.name == GameplayScene)
+        {
+            stageDefiner = pendingStage;
+            pendingStage = null;
+            waitForStartUI = false;
+        }
         if (stageDefiner != null && !ApplyStageDefiner(stageDefiner))
         {
             Debug.LogWarning("Missing stage difficulty. Using scene settings.", this);
@@ -260,10 +287,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         if (pausePrefab != null)
         {
             pauseUI = Instantiate(pausePrefab, transform).GetComponentInChildren<PauseUI>(true);
-            pauseUI.Initialize(this, ResumeGame, RestartFromPause, ReturnToMainMenu);
+            pauseUI.Initialize(this, ResumeGame, RestartPrototype, ReturnToMainMenu);
         }
         BuildScene();
-        if (gameplayStarted) SpawnInitialObjects();
         SetIngameUIVisible(gameplayStarted);
         if (gameplayStarted)
         {
@@ -273,6 +299,12 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         {
             GameBgmPlayer.PlayMainMenu();
         }
+    }
+
+    private void Start()
+    {
+        // WaveUI registers in OnEnable, which may run after this object's Awake.
+        if (!waitForStartUI && CurrentWave == 0) SpawnInitialObjects();
     }
 
     private void OnEnable()
@@ -1667,27 +1699,13 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         Time.timeScale = 1f;
     }
 
-    private void RestartFromPause()
-    {
-        // The start menu and gameplay share one scene. Skip the menu on retry.
-        StageDefiner selectedStage = stageDefiner;
-        void StartReloadedGame(Scene scene, LoadSceneMode mode)
-        {
-            SceneManager.sceneLoaded -= StartReloadedGame;
-            var manager = FindAnyObjectByType<RockinRackinPrototype>();
-            if (manager == null || manager.HasGameplayStarted) return;
-            if (selectedStage != null) manager.ApplyStageDefiner(selectedStage);
-            var startUI = FindAnyObjectByType<StartUI>();
-            if (startUI != null) startUI.StartGame();
-            else manager.BeginGame();
-        }
-
-        SceneManager.sceneLoaded += StartReloadedGame;
-        RestartPrototype();
-    }
-
     private void RestartPrototype()
     {
+        if (gameObject.scene.name == GameplayScene && stageDefiner)
+        {
+            LoadStage(stageDefiner);
+            return;
+        }
         Time.timeScale = 1f;
         UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }

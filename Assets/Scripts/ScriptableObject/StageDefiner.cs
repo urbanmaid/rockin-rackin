@@ -6,6 +6,11 @@ using UnityEngine.UI;
 [CreateAssetMenu(fileName = "StageDefiner", menuName = "Scriptable Objects/StageDefiner")]
 public class StageDefiner : ScriptableObject
 {
+    [SerializeField]
+    private string stageId;
+    public string StageId => stageId;
+
+
     public LocalizationAsset titleLocale;
     public string title;
 
@@ -15,7 +20,6 @@ public class StageDefiner : ScriptableObject
     public LocalizationAsset themeLocale;
     public string theme;
     public GameObject themeBG;
-    [Min(1)] public int minimumScoreToClear = 1000;
     [Header("Achievements")]
     [Tooltip("이 웨이브를 마치면 클리어 성과를 판정합니다. 이후에도 생존 플레이는 계속됩니다.")]
     [Min(1)] public int clearWave = 3;
