@@ -53,18 +53,51 @@ public sealed class StageMapScroll : MonoBehaviour
     private void BeginFocus()
     {
         float nearestSquared = focusSenseDistance;
-        focusStart = transform.position;
+        StageCoor nearest = null;
         foreach (var stage in FindObjectsByType<StageCoor>())
         {
             if (!stage.isActiveAndEnabled || stage.gameObject.scene != gameObject.scene) continue;
-            float distanceSquared = (stage.transform.position - focusStart).sqrMagnitude;
+            float distanceSquared = (stage.transform.position - transform.position).sqrMagnitude;
             if (distanceSquared > nearestSquared) continue;
             nearestSquared = distanceSquared;
-            focusTarget = stage;
+            nearest = stage;
         }
-        if (focusTarget == null) return;
+        SelectStage(nearest);
+    }
+
+    public void SelectStage(StageCoor stage)
+    {
+        if (!isActiveAndEnabled || !stage || !stage.isActiveAndEnabled || stage == focusTarget) return;
+        CheckFocus();
+        if (stage == focusedStage)
+        {
+            if (confirmed) return;
+            confirmed = true;
+            StageConfirmed?.Invoke(stage);
+            return;
+        }
+        if (confirmed) FocusLost?.Invoke();
+        ClearFocus();
+        focusStart = transform.position;
+        focusTarget = stage;
         dragging = null;
         focusElapsed = 0f;
+    }
+
+    internal void DragMarker(Vector2 screen, Vector2 delta)
+    {
+        if (isActiveAndEnabled) Move(MapPoint(screen - delta) - MapPoint(screen));
+    }
+
+    internal void ScrollMarker(Vector2 wheel)
+    {
+        if (isActiveAndEnabled) Move(WheelDelta(wheel));
+    }
+
+    private Vector2 WheelDelta(Vector2 wheel)
+    {
+        if (Keyboard.current?.shiftKey.isPressed == true) wheel = new Vector2(wheel.y, 0);
+        return Vector2.ClampMagnitude(wheel, 1f) * wheelStep;
     }
 
     private Vector3 MapPoint(Vector2 screen)
@@ -95,10 +128,9 @@ public sealed class StageMapScroll : MonoBehaviour
 
         if (!confirmed && focusTarget == null && keys != null && keys.spaceKey.wasPressedThisFrame)
         {
-            if (focusedStage && StageConfirmed != null)
+            if (focusedStage)
             {
-                confirmed = true;
-                StageConfirmed.Invoke(focusedStage);
+                SelectStage(focusedStage);
                 return;
             }
             BeginFocus();
@@ -133,11 +165,7 @@ public sealed class StageMapScroll : MonoBehaviour
         }
         Vector2 delta = Vector2.ClampMagnitude(axis, 1f) * (speed * Time.unscaledDeltaTime);
         if (!overUI && Mouse.current != null)
-        {
-            Vector2 wheel = Mouse.current.scroll.ReadValue();
-            if (keys != null && keys.shiftKey.isPressed) wheel = new Vector2(wheel.y, 0);
-            delta += Vector2.ClampMagnitude(wheel, 1f) * wheelStep;
-        }
+            delta += WheelDelta(Mouse.current.scroll.ReadValue());
         Move(delta);
         if (focusTarget != null && focusTarget.isActiveAndEnabled)
         {

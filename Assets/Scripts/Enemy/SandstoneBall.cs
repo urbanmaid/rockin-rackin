@@ -10,6 +10,6 @@ public sealed class SandstoneBall : EnemyBall
         Vector3 point = Controller.Stage.InverseTransformPoint(Controller.PlayerBody.position);
         point.y = 0f;
         Controller.LeaveMark(point, this, settings.lifetime, settings.radius, settings.drag);
-        Controller.DestroyEnemy(this, false, true);
+        Controller.DestroyEnemy(this, false, true, countsAsKill: false);
     }
 }

@@ -1,8 +1,9 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 
 [DefaultExecutionOrder(200)]
-public sealed class StageMapMarker : MonoBehaviour
+public sealed class StageMapMarker : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDragHandler, IScrollHandler
 {
     [SerializeField] private TMP_Text title;
     [SerializeField] private TMP_Text theme;
@@ -13,6 +14,7 @@ public sealed class StageMapMarker : MonoBehaviour
     private RectTransform marker;
     private RectTransform layer;
     private StageCoor target;
+    private StageMapScroll scroll;
     private Camera mapCamera;
     private Vector3 normalScale;
 
@@ -20,6 +22,7 @@ public sealed class StageMapMarker : MonoBehaviour
     {
         target = node;
         mapCamera = camera;
+        scroll = camera.GetComponentInParent<StageMapScroll>();
         marker = (RectTransform)transform;
         layer = (RectTransform)marker.parent;
         normalScale = marker.localScale;
@@ -31,11 +34,31 @@ public sealed class StageMapMarker : MonoBehaviour
 
     private void LateUpdate() => UpdatePosition();
 
+    public void OnPointerClick(PointerEventData data)
+    {
+        if (scroll && data.button == PointerEventData.InputButton.Left && !data.dragging)
+            scroll.SelectStage(target);
+    }
+
+    public void OnBeginDrag(PointerEventData data) => data.eligibleForClick = false;
+
+    public void OnDrag(PointerEventData data)
+    {
+        if (scroll && data.button == PointerEventData.InputButton.Left)
+            scroll.DragMarker(data.position, data.delta);
+    }
+
+    public void OnScroll(PointerEventData data)
+    {
+        if (scroll) scroll.ScrollMarker(data.scrollDelta);
+    }
+
     private void UpdatePosition()
     {
         if (!target || !target.isActiveAndEnabled || !mapCamera)
         {
             visibility.alpha = 0;
+            visibility.blocksRaycasts = false;
             return;
         }
 
@@ -44,10 +67,12 @@ public sealed class StageMapMarker : MonoBehaviour
             !RectTransformUtility.ScreenPointToLocalPointInRectangle(layer, screen, null, out var point))
         {
             visibility.alpha = 0;
+            visibility.blocksRaycasts = false;
             return;
         }
         marker.anchoredPosition = point;
         visibility.alpha = 1;
+        visibility.blocksRaycasts = true;
 
         UpdateFocusStatus();
     }

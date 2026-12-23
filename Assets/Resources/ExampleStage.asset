@@ -19,6 +19,18 @@ MonoBehaviour:
   themeLocale: {fileID: 0}
   theme: Example Theme
   themeBG: {fileID: 0}
+  minimumScoreToClear: 1000
+  clearWave: 3
+  achievements:
+  - kind: 2
+    target: 400
+    seconds: 30
+  - kind: 4
+    target: 3
+    seconds: 10
+  - kind: 7
+    target: 20
+    seconds: 10
   bgImage: {fileID: 0}
   enemyTypes:
   - definition:

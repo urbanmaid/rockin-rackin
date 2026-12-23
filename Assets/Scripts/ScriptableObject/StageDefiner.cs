@@ -15,13 +15,42 @@ public class StageDefiner : ScriptableObject
     public LocalizationAsset themeLocale;
     public string theme;
     public GameObject themeBG;
+    [Min(1)] public int minimumScoreToClear = 1000;
+    [Header("Achievements")]
+    [Tooltip("이 웨이브를 마치면 클리어 성과를 판정합니다. 이후에도 생존 플레이는 계속됩니다.")]
+    [Min(1)] public int clearWave = 3;
+    public Achievement[] achievements = new Achievement[3];
+
+    private string SaveKey(Achievement goal)
+    {
+        string prefix = $"stage.achievement.{name}.{goal.kind}.";
+        return prefix + (goal.kind switch
+        {
+            AchievementKind.TimedScore or AchievementKind.TimedKills =>
+                FormattableString.Invariant($"{goal.target}.{goal.seconds:R}"),
+            AchievementKind.HitlessSeconds => goal.seconds.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+            AchievementKind.MinimumHealth => $"{clearWave}.{goal.target}",
+            AchievementKind.NoFalls or AchievementKind.NoHits or AchievementKind.NoBallSkill or
+                AchievementKind.NoCatalyst => clearWave.ToString(),
+            _ => goal.target.ToString()
+        });
+    }
+
+    public bool HasAchievement(Achievement goal) => PlayerPrefs.HasKey(SaveKey(goal));
+
+    public void SaveAchievement(Achievement goal)
+    {
+        if (HasAchievement(goal)) return;
+        PlayerPrefs.SetInt(SaveKey(goal), 1);
+        PlayerPrefs.Save();
+        Debug.Log($"[{name}] 성과 달성: {goal.Label}", this);
+    }
 
     public Image bgImage;
 
     [Header("Enemies")]
     public List<EnemyEntry> enemyTypes = new();
     public Difficulty difficultyData = new();
-
 }
 
 [Serializable]
@@ -81,7 +110,36 @@ public class Difficulty
 }
 
 [Serializable]
-public abstract class Achievement // 개별 성과 데이터
+public sealed class Achievement
 {
-    
+    public AchievementKind kind;
+    [Tooltip("목표 점수, 횟수, 처치 수 또는 최소 체력")]
+    [Min(1)] public int target = 1;
+    [Tooltip("시간 제한 또는 무피격 유지 시간(초)")]
+    [Min(0.01f)] public float seconds = 10f;
+
+    public string Label => kind switch
+    {
+        AchievementKind.Score => $"{target}점 달성",
+        AchievementKind.TimedScore => $"시작 후 {seconds}초 내 {target}점 달성",
+        AchievementKind.WaveAtLeastLevel => $"웨이브가 레벨 이상인 상태로 {target}회 진입",
+        AchievementKind.NoFalls => "추락 없이 클리어",
+        AchievementKind.NoHits => "피격 없이 클리어",
+        AchievementKind.HitlessSeconds => $"{seconds}초 연속 무피격",
+        AchievementKind.MinimumHealth => $"체력 {target} 이상 유지하며 클리어",
+        AchievementKind.LandingKills => $"낙하 피해로 적 {target}개 처치",
+        AchievementKind.SimultaneousKills => $"동시에 적 {target}개 처치",
+        AchievementKind.TimedKills => $"{seconds}초 내 적 {target}개 처치",
+        AchievementKind.NoBallSkill => "공 스킬 없이 클리어",
+        AchievementKind.NoCatalyst => "촉매제 없이 클리어",
+        _ => string.Empty
+    };
+}
+
+public enum AchievementKind
+{
+    None = 0, Score = 1, TimedScore = 2, WaveAtLeastLevel = 3,
+    NoFalls = 4, NoHits = 5, HitlessSeconds = 6, MinimumHealth = 7,
+    LandingKills = 8, SimultaneousKills = 9, TimedKills = 10,
+    NoBallSkill = 11, NoCatalyst = 12
 }

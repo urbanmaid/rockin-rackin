@@ -19,6 +19,11 @@ MonoBehaviour:
   themeLocale: {fileID: 0}
   theme: Academy
   themeBG: {fileID: 0}
+  clearWave: 3
+  achievements:
+  - {kind: 1, target: 300, seconds: 10}
+  - {kind: 6, target: 1, seconds: 20}
+  - {kind: 4, target: 1, seconds: 10}
   bgImage: {fileID: 0}
   enemyTypes:
   - definition:

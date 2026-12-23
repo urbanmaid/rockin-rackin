@@ -173,6 +173,10 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     public bool HasGameplayStarted => gameplayStarted;
     public StageDefiner CurrentStage => stageDefiner;
     public int CurrentWave { get; private set; }
+    public StageAchievementTracker Achievements { get; private set; }
+
+    // Call after a catalyst activation succeeds.
+    public void NotifyCatalystUsed() => Achievements?.RecordCatalyst();
 
     /// <summary>Apply the selected stage before BeginGame, or before Awake for auto-start.</summary>
     public bool ApplyStageDefiner(StageDefiner stage)
@@ -361,7 +365,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         ReadTiltInput();
         UpdatePlayerActions();
         UpdateHealthAndSpawns();
+        if (gameOver) return;
         CheckOutOfBounds();
+        if (!gameOver) Achievements?.Evaluate(survivalTime, totalScore, CurrentWave, level);
     }
 
     private void FixedUpdate()
@@ -653,7 +659,13 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void SpawnInitialObjects()
     {
+        if (stageDefiner)
+        {
+            Achievements = new StageAchievementTracker(stageDefiner.achievements, stageDefiner.clearWave, health);
+            Achievements.Unlocked += stageDefiner.SaveAchievement;
+        }
         UpdateWave();
+        Achievements?.Evaluate(survivalTime, totalScore, CurrentWave, level);
         for (int i = 0; i < startingEnemies; i++)
         {
             SpawnEnemy();
@@ -945,6 +957,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         pushCooldownTimer = pushCooldownSeconds;
+        Achievements?.RecordBallSkill();
         StartPushCameraFovPulse();
         playerAgent?.PlayEffectParticle();
 
@@ -1047,6 +1060,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private void UpdateHealthAndSpawns()
     {
         health -= passiveHealthDrain * Time.deltaTime;
+        Achievements?.RecordHealth(health);
         if (health <= 0f)
         {
             health = 0f;
@@ -1232,7 +1246,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     {
         if (IsOutsideField(playerBody.position))
         {
-            DamagePlayer(fallDamage);
+            Achievements?.RecordFall();
+            ApplyPlayerDamage(fallDamage, false);
+            if (gameOver) return;
             ResetBody(playerBody, stageRoot.transform.position + Vector3.up * 1.4f);
         }
 
@@ -1280,7 +1296,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         return other.transform.IsChildOf(stageRoot);
     }
 
-    public void DamagePlayer(float amount)
+    public void DamagePlayer(float amount) => ApplyPlayerDamage(amount, true);
+
+    private void ApplyPlayerDamage(float amount, bool isHit)
     {
         if (gameOver || invulnerableTimer > 0f)
         {
@@ -1293,6 +1311,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         health = Mathf.Max(0f, health - amount);
+        Achievements?.RecordHealth(health);
+        if (isHit) Achievements?.RecordHit(survivalTime);
         invulnerableTimer = invulnerableSeconds;
         StartDamageCameraShake();
         GameSfxPlayer.PlayPlayerDamage();
@@ -1319,7 +1339,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         UpdateGameplayUI();
     }
 
-    public void DamageEnemy(EnemyBall enemy, float amount)
+    public void DamageEnemy(EnemyBall enemy, float amount, bool landing = false)
     {
         if (enemy == null)
         {
@@ -1329,11 +1349,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         enemy.Health -= amount;
         if (enemy.Health <= 0f)
         {
-            DestroyEnemy(enemy, true, false);
+            DestroyEnemy(enemy, true, false, landing);
         }
     }
 
-    internal void DestroyEnemy(EnemyBall enemy, bool allowDrop, bool playEffectParticle)
+    internal void DestroyEnemy(EnemyBall enemy, bool allowDrop, bool playEffectParticle, bool landing = false, bool countsAsKill = true)
     {
         if (enemy == null)
         {
@@ -1341,6 +1361,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         if (!enemies.Remove(enemy)) return;
+        if (!gameOver && countsAsKill)
+            Achievements?.RecordKill(survivalTime, Time.frameCount, landing);
         bool siblingAlive = enemy is ObsidianBall shard && shard.Sibling != null && enemies.Contains(shard.Sibling);
         if (enemy.generatedWave == CurrentWave && !siblingAlive)
         {
@@ -1478,7 +1500,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             damage *= 1.8f;
         }
 
-        DamageEnemy(enemy, damage * enemy.LandingDamageMultiplier);
+        DamageEnemy(enemy, damage * enemy.LandingDamageMultiplier, landing: true);
     }
 
     private void OpenUpgradeChoices()
