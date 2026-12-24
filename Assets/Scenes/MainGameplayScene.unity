@@ -1066,32 +1066,20 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stageDefiner: {fileID: 11400000, guid: 9d0b9ccceb736b84a9fdb82e6526fe39, type: 2}
-  fieldSize: 30
-  useCircularStage: 1
-  circularStageCenter: {x: 0, y: 0}
-  circularStageRadius: 16
-  baseTiltDegrees: 17.5
-  boostTiltDegrees: 23
-  tiltSmoothing: 9
-  suddenTiltLiftImpulse: 7
-  suddenTiltRadius: 5.5
   maxHealth: 100
   passiveHealthDrain: 1
   contactDamage: 10
   fallDamage: 30
   invulnerableSeconds: 0.75
-  enablePushAbility: 1
-  pushRadius: 5
-  pushImpulse: 15
-  pushCooldownSeconds: 5
-  FixCameraToPlayer: 1
-  cameraFieldOfView: 65
-  damageCameraShakeDuration: 0.22
-  damageCameraShakeMagnitude: 0.42
-  damageCameraShakeFrequency: 34
-  pushCameraFovIncrease: 6
-  pushCameraFovExpandDuration: 0.16
-  pushCameraFovRecoverDuration: 0.34
+  gameplayCamera:
+    FixCameraToPlayer: 1
+    cameraFieldOfView: 65
+    damageCameraShakeDuration: 0.22
+    damageCameraShakeMagnitude: 0.42
+    damageCameraShakeFrequency: 34
+    skillCameraFovIncrease: 6
+    skillCameraFovExpandDuration: 0.16
+    skillCameraFovRecoverDuration: 0.34
   boostMaterialColorChanger: {fileID: 1783457215}
   enemyTemplate: {fileID: 2520092111388249062, guid: 49b61dd3724213a42885ab0ea1c686a4, type: 3}
   enemyTypes:
@@ -1111,10 +1099,7 @@ MonoBehaviour:
   survivalScorePerInterval: 1
   pushRingOutScore: 100
   tiltRingOutScore: 25
-  pushRingOutAttributionSeconds: 2.5
   pushRingOutMinimumPlanarSpeed: 5
-  stageTemplate: {fileID: 4632619808178377465, guid: c3e76cbee0d458947ac66ff2c623d41f, type: 3}
-  playerTemplate: {fileID: 1209678972099091929, guid: 89aa53db13023c64ebf571369e135be5, type: 3}
   healthPickupTemplate: {fileID: 4019885223677249585, guid: ba95ab858cbea514d9064d21a4d7a117, type: 3}
   waitForStartUI: 0
   ingameUIObject:

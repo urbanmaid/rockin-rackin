@@ -31,10 +31,9 @@ public class ResetRecordButton : MonoBehaviour
 
     public void ResetRecords()
     {
-        if(toggle.enabled)
+        if (toggle && toggle.isOn && rankUI)
         {
-            RankManager.ResetRecords();
-            rankUI?.GenerateRankBoard();
+            rankUI.ResetDisplayedRecords();
         }
     }
 

@@ -5,7 +5,8 @@ using UnityEngine.UI;
 public sealed class HealthUI : MonoBehaviour
 {
     [SerializeField] private Image healthFillImage;
-    [SerializeField] private Image pushCooldownFillImage;
+    [UnityEngine.Serialization.FormerlySerializedAs("pushCooldownFillImage")]
+    [SerializeField] private Image skillFillImage;
     [SerializeField] private TextMeshProUGUI healthLevelText;
 
     [Header("Low Health Warning")]
@@ -28,28 +29,13 @@ public sealed class HealthUI : MonoBehaviour
         RestoreInitialColors();
     }
 
-    public void UpdateHealth(float health, float maxHealth, bool pushEnabled, float pushCooldownTimer, float pushCooldownSeconds)
+    public void UpdateHealth(float health, float maxHealth, float skillResourceRatio)
     {
         CacheInitialColors();
         SetRadialFill(healthFillImage, maxHealth > 0f ? Mathf.Clamp01(health / maxHealth) : 0f);
-        SetRadialFill(pushCooldownFillImage, GetPushCooldownPercent(pushEnabled, pushCooldownTimer, pushCooldownSeconds));
+        SetRadialFill(skillFillImage, skillResourceRatio);
         SetText(healthLevelText, $"{Mathf.CeilToInt(health)}");
         UpdateLowHealthWarning(health);
-    }
-
-    private static float GetPushCooldownPercent(bool pushEnabled, float pushCooldownTimer, float pushCooldownSeconds)
-    {
-        if (!pushEnabled)
-        {
-            return 0f;
-        }
-
-        if (pushCooldownSeconds <= 0f)
-        {
-            return 1f;
-        }
-
-        return Mathf.Clamp01(1f - pushCooldownTimer / pushCooldownSeconds);
     }
 
     private static void SetRadialFill(Image image, float fillAmount)

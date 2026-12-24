@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96137e2cd5b64e94a75a456eeba48ce1, type: 3}
+  m_Name: EquipmentDatabase
+  m_EditorClassIdentifier: Assembly-CSharp::EquipmentDatabase
+  balls:
+  - {fileID: 11400000, guid: 14949b3f03fa4319a13e8051452a9236, type: 2}
+  - {fileID: 11400000, guid: aa76c9b0f9394445aba43d32b07eb09d, type: 2}
+  plates:
+  - {fileID: 11400000, guid: 9a2c70e967624204927000a7b2ed13ac, type: 2}
+  - {fileID: 11400000, guid: 80329dd5109747968dadc5e25b55f064, type: 2}

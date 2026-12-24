@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 716402b841dda174aad530560dd44044, type: 3}
+  m_Name: JumpBall
+  m_EditorClassIdentifier: Assembly-CSharp::BallDefiner
+  ballId: jump
+  displayName: "\uC810\uD504"
+  availableAtStart: 1
+  prefab: {fileID: 1209678972099091929, guid: b1f27f921cd449c4f9e405838fb57743, type: 3}
+  skill: {fileID: 11400000, guid: a778a59f504a486dac4030497b0e4887, type: 2}
+  size: 1.1
+  mass: 0.5
+  linearDamping: 0.025

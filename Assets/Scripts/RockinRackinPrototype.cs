@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine.InputSystem;
 using UnityEngine.Localization;
 using UnityEngine.SceneManagement;
 using UnityEngine;
@@ -30,15 +29,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     [Header("Stage")]
     [SerializeField] private StageDefiner stageDefiner;
-    [SerializeField] private float fieldSize = 26f;
-    [SerializeField] private bool useCircularStage;
-    [SerializeField] private Vector2 circularStageCenter = Vector2.zero;
-    [SerializeField] private float circularStageRadius = 13f;
-    [SerializeField] private float baseTiltDegrees = 12f;
-    [SerializeField] private float boostTiltDegrees = 23f;
-    [SerializeField] private float tiltSmoothing = 7.5f;
-    [SerializeField] private float suddenTiltLiftImpulse = 7f;
-    [SerializeField] private float suddenTiltRadius = 5.5f;
+    [SerializeField] private GameplayCamera gameplayCamera = new();
 
     [Header("Player")]
     [SerializeField] private float maxHealth = 100f;
@@ -46,21 +37,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private float contactDamage = 10f;
     [SerializeField] private float fallDamage = 32f;
     [SerializeField] private float invulnerableSeconds = 0.75f;
-    [SerializeField] private bool enablePushAbility = true;
-    [SerializeField] private float pushRadius = 5f;
-    [SerializeField] private float pushImpulse = 13f;
-    [SerializeField] private float pushCooldownSeconds = 5f;
-
-    [Header("Camera")]
-    [SerializeField] private bool FixCameraToPlayer = true;
-    [SerializeField] private float cameraFieldOfView = 55f;
-    [SerializeField] private float damageCameraShakeDuration = 0.22f;
-    [SerializeField] private float damageCameraShakeMagnitude = 0.42f;
-    [SerializeField] private float damageCameraShakeFrequency = 34f;
-    [SerializeField] private float pushCameraFovIncrease = 6f;
-    [SerializeField] private float pushCameraFovExpandDuration = 0.16f;
-    [SerializeField] private float pushCameraFovRecoverDuration = 0.34f;
-
     [Header("Visual Effects")]
     [SerializeField] private TemporaryMaterialColorChanger boostMaterialColorChanger;
 
@@ -105,13 +81,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     [SerializeField] private int survivalScorePerInterval = 1;
     [SerializeField] private int pushRingOutScore = 100;
     [SerializeField] private int tiltRingOutScore = 25;
-    [SerializeField] private float pushRingOutAttributionSeconds = 2.5f;
     [SerializeField] private float pushRingOutMinimumPlanarSpeed = 5f;
 
     [Header("Templates")]
-    [SerializeField] private GameObject stageTemplate;
-    [SerializeField] private GameObject playerTemplate;
-
     internal IReadOnlyList<EnemyBall> Enemies => enemies;
     internal Transform Stage => stageRoot;
     internal IReadOnlyList<HealthPickup> Pickups => pickups;
@@ -145,24 +117,16 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private readonly List<HealthPickup> pickups = new();
     private readonly List<UpgradeOption> pendingUpgrades = new();
 
-    private Transform stageRoot;
-    private Transform healthItemRoot;
-    private Rigidbody playerBody;
-    private RollingBallAgent playerAgent;
-    private Camera mainCamera;
-    private InputAction tiltAction;
-    private InputAction pushAction;
-    private InputAction boostAction;
-    private InputAction restartAction;
-    private InputAction pauseAction;
-
+    private GameplayInput input;
+    private PlayerBallController player;
+    private PlateController plate;
+    private SurfaceMarks surface;
+    private Transform stageRoot => plate?.Root;
+    private Transform healthItemRoot => plate.PickupRoot;
+    private Rigidbody playerBody => player?.Body;
     private Vector2 targetTilt;
-    private Vector2 smoothedTilt;
-    private Vector2 previousSmoothedTilt;
-    private float smoothedTiltDegrees;
     private float health;
     private float invulnerableTimer;
-    private float pushCooldownTimer;
     private float enemySpawnTimer;
     private float waveStartedAt;
     private int waveEnemyTarget;
@@ -175,10 +139,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     private float pickupSpawnTimer;
     private float luck;
     private float survivalScoreTimer;
-    private float cameraShakeTimer;
-    private float cameraShakeSeed;
-    private float pushCameraFovTimer;
-    private float pushCameraFovTotalDuration;
     private int totalScore;
     private int upgradePoints;
     private int level = 1;
@@ -195,6 +155,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
     public StageDefiner CurrentStage => stageDefiner;
     public int CurrentWave { get; private set; }
     public StageAchievementTracker Achievements { get; private set; }
+    private StageRun stageRun;
 
     // Call after a catalyst activation succeeds.
     public void NotifyCatalystUsed() => Achievements?.RecordCatalyst();
@@ -252,21 +213,31 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     public void BeginGame()
     {
+        // Set play status to true
         if (gameOver || gameplayStarted)
         {
             return;
         }
-
         gameplayStarted = true;
+
+        // Spawn Init Objects
         SpawnInitialObjects();
         Time.timeScale = 1f;
+
+        // Play BGM
         GameBgmPlayer.PlayGameplay();
+
+        // Set UI Visible
         SetIngameUIVisible(true);
-        SetInputEnabled(true);
+        
+        // Set Input Visible
+        input?.SetInputEnabled(true);
     }
 
     private void Awake()
     {
+        Debug.Log(Application.persistentDataPath);
+
         Physics.gravity = new Vector3(0f, -16f, 0f);
         if (pendingStage && gameObject.scene.name == GameplayScene)
         {
@@ -282,14 +253,17 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         gameplayStarted = !waitForStartUI;
         Time.timeScale = gameplayStarted ? 1f : 0f;
         health = maxHealth;
-        smoothedTiltDegrees = baseTiltDegrees;
-        BuildInputActions();
+        input = new GameplayInput();
         if (pausePrefab != null)
         {
             pauseUI = Instantiate(pausePrefab, transform).GetComponentInChildren<PauseUI>(true);
             pauseUI.Initialize(this, ResumeGame, RestartPrototype, ReturnToMainMenu);
         }
+
+        // Build scene based on given data
         BuildScene();
+
+        // Set UI Visible
         SetIngameUIVisible(gameplayStarted);
         if (gameplayStarted)
         {
@@ -309,23 +283,16 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void OnEnable()
     {
-        SetInputEnabled(true);
+        input?.SetInputEnabled(true);
     }
 
     private void OnDisable()
     {
         SetBoostMaterialColorActive(false);
-        SetInputEnabled(false);
+        input?.SetInputEnabled(false);
     }
 
-    private void OnDestroy()
-    {
-        tiltAction?.Dispose();
-        pushAction?.Dispose();
-        boostAction?.Dispose();
-        restartAction?.Dispose();
-        pauseAction?.Dispose();
-    }
+    private void OnDestroy() => input?.Dispose();
 
     private void OnValidate()
     {
@@ -337,17 +304,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
                 entry.definition = entry.definition.Copy();
         }
 
-        if (!Application.isPlaying)
-        {
-            return;
-        }
-
-        SetActionEnabled(pushAction, enabled && enablePushAbility);
-        if (!enablePushAbility)
-        {
-            pushCooldownTimer = 0f;
-            pushCameraFovTimer = 0f;
-        }
     }
 
     private void Update()
@@ -359,7 +315,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         if (gameOver)
         {
-            if (restartAction.WasPressedThisFrame())
+            if (input.Restart)
             {
                 RestartPrototype();
             }
@@ -372,7 +328,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
-        if (pauseUI != null && pauseAction.WasPressedThisFrame())
+        if (pauseUI != null && input.Pause)
         {
             if (paused && pauseUI.SettingsOpen)
             {
@@ -394,12 +350,23 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         if (paused) return;
 
-        ReadTiltInput();
-        UpdatePlayerActions();
+        targetTilt = input.Tilt;
+        invulnerableTimer = Mathf.Max(0f, invulnerableTimer - Time.deltaTime);
+        if (player.Tick(Time.deltaTime, input, enemies))
+        {
+            Achievements?.RecordBallSkill();
+            gameplayCamera.StartSkillCameraFovPulse();
+        }
         UpdateHealthAndSpawns();
         if (gameOver) return;
         CheckOutOfBounds();
-        if (!gameOver) Achievements?.Evaluate(survivalTime, totalScore, CurrentWave, level);
+        if (!gameOver && Achievements != null)
+        {
+            bool wasCleared = Achievements.Cleared;
+            Achievements.Evaluate(survivalTime, totalScore, CurrentWave, level);
+            if (!wasCleared && Achievements.Cleared)
+                stageRun.Save(totalScore, survivalTime, CurrentWave, level, true);
+        }
     }
 
     private void FixedUpdate()
@@ -410,106 +377,15 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
-        UpdateTilt();
-        ApplySurfaceMarks();
-    }
-
-    private void BuildInputActions()
-    {
-        tiltAction = new InputAction("Tilt Stage", InputActionType.Value, expectedControlType: "Vector2");
-        tiltAction.AddCompositeBinding("2DVector")
-            .With("Up", "<Keyboard>/w")
-            .With("Down", "<Keyboard>/s")
-            .With("Left", "<Keyboard>/a")
-            .With("Right", "<Keyboard>/d");
-        tiltAction.AddCompositeBinding("2DVector")
-            .With("Up", "<Keyboard>/upArrow")
-            .With("Down", "<Keyboard>/downArrow")
-            .With("Left", "<Keyboard>/leftArrow")
-            .With("Right", "<Keyboard>/rightArrow");
-        tiltAction.AddBinding("<Gamepad>/leftStick");
-
-        pushAction = new InputAction("Push Nearby Enemies", InputActionType.Button);
-        pushAction.AddBinding("<Keyboard>/space");
-        pushAction.AddBinding("<Gamepad>/buttonWest");
-
-        boostAction = new InputAction("Boost Tilt", InputActionType.Button);
-        boostAction.AddBinding("<Keyboard>/leftShift");
-        boostAction.AddBinding("<Keyboard>/rightShift");
-        boostAction.AddBinding("<Gamepad>/buttonSouth");
-
-        restartAction = new InputAction("Restart Prototype", InputActionType.Button);
-        restartAction.AddBinding("<Keyboard>/r");
-        pauseAction = new InputAction("Pause", InputActionType.Button, "<Keyboard>/escape");
-
-        SetInputEnabled(true);
-    }
-
-    private void SetInputEnabled(bool enabled)
-    {
-        SetActionEnabled(tiltAction, enabled);
-        SetActionEnabled(pushAction, enabled && enablePushAbility);
-        SetActionEnabled(boostAction, enabled);
-        SetActionEnabled(restartAction, enabled);
-        SetActionEnabled(pauseAction, enabled);
-    }
-
-    private static void SetActionEnabled(InputAction action, bool enabled)
-    {
-        if (action == null)
-        {
-            return;
-        }
-
-        if (enabled && !action.enabled)
-        {
-            action.Enable();
-        }
-        else if (!enabled && action.enabled)
-        {
-            action.Disable();
-        }
+        SetBoostMaterialColorActive(input.Boost);
+        plate.UpdateTilt(targetTilt, input.Boost, playerBody, enemies);
+        surface.Apply(playerBody, player.ContactRadius);
     }
 
     private void LateUpdate()
     {
-        if (mainCamera == null || !TryGetCameraFocusPosition(out Vector3 focusPosition))
-        {
-            return;
-        }
-
-        Vector3 wantedPosition = focusPosition + new Vector3(0f, 13f, -11f);
-        Vector3 cameraPosition = Vector3.Lerp(mainCamera.transform.position, wantedPosition, Time.unscaledDeltaTime * 7f);
-        cameraPosition += GetCameraShakeOffset();
-        mainCamera.transform.position = cameraPosition;
-        mainCamera.transform.rotation = Quaternion.Euler(52f, 0f, 0f);
-        mainCamera.fieldOfView = GetCameraFieldOfView();
-
+        gameplayCamera.Follow(playerBody, stageRoot);
         UpdateGameplayUI();
-    }
-
-    private bool TryGetCameraFocusPosition(out Vector3 focusPosition)
-    {
-        if (FixCameraToPlayer)
-        {
-            if (playerBody == null)
-            {
-                focusPosition = Vector3.zero;
-                return false;
-            }
-
-            focusPosition = playerBody.position;
-            return true;
-        }
-
-        if (stageRoot == null)
-        {
-            focusPosition = Vector3.zero;
-            return false;
-        }
-
-        focusPosition = stageRoot.position;
-        return true;
     }
 
     private void OnGUI()
@@ -544,7 +420,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void UpdateGraphicUI()
     {
-        healthUI?.UpdateHealth(health, maxHealth, enablePushAbility, pushCooldownTimer, pushCooldownSeconds);
+        healthUI?.UpdateHealth(health, maxHealth, player.Skill.ResourceRatio);
         RefreshCounters(levelCounterUI, waveCounterDirty ? waveCounterUI : null);
         if (waveCounterUI != null) waveCounterDirty = false;
         timeScoreUI?.UpdateTimeScore(survivalTime, totalScore);
@@ -563,8 +439,8 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         GUI.Label(new Rect(26, 24, width - 28, 22), $"Health {Mathf.CeilToInt(health)} / {Mathf.CeilToInt(maxHealth)}");
         GUI.HorizontalScrollbar(new Rect(26, 48, width - 44, 18), 0f, health, 0f, maxHealth);
         GUI.Label(new Rect(26, 70, width - 28, 22), $"Score {totalScore}    Level {level}    Points {upgradePoints}/{nextUpgradeScore}");
-        string pushText = !enablePushAbility ? "Push Disabled" : pushCooldownTimer <= 0f ? "Push Ready" : $"Push {pushCooldownTimer:0.0}s";
-        GUI.Label(new Rect(26, 94, width - 28, 22), $"{pushText}    Luck +{luck:0%}");
+        string skillText = $"Skill {player.Skill.ResourceRatio:0%}";
+        GUI.Label(new Rect(26, 94, width - 28, 22), $"{skillText}    Luck +{luck:0%}");
         GUI.Label(new Rect(26, 118, width - 28, 22), $"Time {TimeScoreUI.FormatSurvivalTime(gameOver ? finalSurvivalTime : survivalTime)}");
     }
 
@@ -584,72 +460,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
     }
 
-    private Vector3 GetCameraShakeOffset()
-    {
-        if (cameraShakeTimer <= 0f || damageCameraShakeDuration <= 0f || damageCameraShakeMagnitude <= 0f)
-        {
-            cameraShakeTimer = 0f;
-            return Vector3.zero;
-        }
-
-        float elapsed = damageCameraShakeDuration - cameraShakeTimer;
-        float shakeProgress = Mathf.Clamp01(cameraShakeTimer / damageCameraShakeDuration);
-        float strength = damageCameraShakeMagnitude * shakeProgress * shakeProgress;
-        float frequency = Mathf.Max(0.01f, damageCameraShakeFrequency);
-        float sampleTime = elapsed * frequency;
-        float x = Mathf.PerlinNoise(cameraShakeSeed, sampleTime) * 2f - 1f;
-        float y = Mathf.PerlinNoise(cameraShakeSeed + 47.31f, sampleTime) * 2f - 1f;
-
-        cameraShakeTimer = Mathf.Max(0f, cameraShakeTimer - Time.unscaledDeltaTime);
-
-        return (mainCamera.transform.right * x + mainCamera.transform.up * y) * strength;
-    }
-
-    private void StartDamageCameraShake()
-    {
-        cameraShakeTimer = Mathf.Max(cameraShakeTimer, damageCameraShakeDuration);
-        cameraShakeSeed = UnityEngine.Random.value * 1000f;
-    }
-
-    private float GetCameraFieldOfView()
-    {
-        return cameraFieldOfView + GetPushCameraFovOffset();
-    }
-
-    private float GetPushCameraFovOffset()
-    {
-        if (pushCameraFovTimer <= 0f || pushCameraFovIncrease <= 0f || pushCameraFovTotalDuration <= 0f)
-        {
-            pushCameraFovTimer = 0f;
-            return 0f;
-        }
-
-        float elapsed = pushCameraFovTotalDuration - pushCameraFovTimer;
-        float expandDuration = Mathf.Max(0.0001f, pushCameraFovExpandDuration);
-        float recoverDuration = Mathf.Max(0.0001f, pushCameraFovRecoverDuration);
-        float offset;
-
-        if (elapsed <= expandDuration)
-        {
-            float t = Mathf.Clamp01(elapsed / expandDuration);
-            offset = pushCameraFovIncrease * EaseOutCubic(t);
-        }
-        else
-        {
-            float t = Mathf.Clamp01((elapsed - expandDuration) / recoverDuration);
-            offset = pushCameraFovIncrease * (1f - EaseOutCubic(t));
-        }
-
-        pushCameraFovTimer = Mathf.Max(0f, pushCameraFovTimer - Time.unscaledDeltaTime);
-        return offset;
-    }
-
-    private void StartPushCameraFovPulse()
-    {
-        pushCameraFovTotalDuration = Mathf.Max(0f, pushCameraFovExpandDuration) + Mathf.Max(0f, pushCameraFovRecoverDuration);
-        pushCameraFovTimer = pushCameraFovTotalDuration;
-    }
-
     private void SetBoostMaterialColorActive(bool active)
     {
         if (boostMaterialColorActive == active)
@@ -661,38 +471,24 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         boostMaterialColorChanger?.SetChanged(active);
     }
 
-    private static float EaseOutCubic(float t)
-    {
-        float inverse = 1f - Mathf.Clamp01(t);
-        return 1f - inverse * inverse * inverse;
-    }
-
     private void BuildScene()
     {
-        mainCamera = Camera.main;
-        if (mainCamera == null)
-        {
-            GameObject cameraObject = new GameObject("Main Camera");
-            cameraObject.tag = "MainCamera";
-            mainCamera = cameraObject.AddComponent<Camera>();
-            cameraObject.AddComponent<AudioListener>();
-        }
+        gameplayCamera.Initialize();
+        var loadout = new LoadoutManager();
 
-        mainCamera.nearClipPlane = 0.1f;
-        mainCamera.farClipPlane = 120f;
-        mainCamera.fieldOfView = cameraFieldOfView;
+        // Set Relative Controllers
+        plate = new PlateController(loadout.Plate, transform);
+        player = new PlayerBallController(loadout.Ball, this, maxHealth);
 
-        stageRoot = InstantiateRequired(stageTemplate, Vector3.zero, Quaternion.identity, transform).transform;
-        stageRoot.name = "Tilting Stage Root";
-        ConfigureStageInstance();
-
-        SpawnPlayer(transform);
+        // Set Surface marks for FX based Enemies
+        surface = new SurfaceMarks(plate.Root);
     }
 
     private void SpawnInitialObjects()
     {
         if (stageDefiner)
         {
+            stageRun = new StageRun(stageDefiner);
             Achievements = new StageAchievementTracker(stageDefiner.achievements, stageDefiner.clearWave, health);
             Achievements.Unlocked += stageDefiner.SaveAchievement;
         }
@@ -723,60 +519,6 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         return instance;
     }
 
-    private void ConfigureStageInstance()
-    {
-        ConfigureEdgeMarker("North Edge", new Vector3(0f, -0.02f, fieldSize * 0.5f), new Vector3(fieldSize, 0.05f, 0.25f));
-        ConfigureEdgeMarker("South Edge", new Vector3(0f, -0.02f, -fieldSize * 0.5f), new Vector3(fieldSize, 0.05f, 0.25f));
-        ConfigureEdgeMarker("East Edge", new Vector3(fieldSize * 0.5f, -0.02f, 0f), new Vector3(0.25f, 0.05f, fieldSize));
-        ConfigureEdgeMarker("West Edge", new Vector3(-fieldSize * 0.5f, -0.02f, 0f), new Vector3(0.25f, 0.05f, fieldSize));
-
-        healthItemRoot = stageRoot.Find("Health Item");
-        if (healthItemRoot == null)
-        {
-            Debug.LogWarning("Health Item parent was not found under the stage. Health pickups will use the stage root.", stageRoot);
-            healthItemRoot = stageRoot;
-        }
-        else
-        {
-            healthItemRoot.localPosition = Vector3.zero;
-            healthItemRoot.localRotation = Quaternion.identity;
-            healthItemRoot.localScale = Vector3.one;
-        }
-    }
-
-    private void ConfigureEdgeMarker(string markerName, Vector3 position, Vector3 scale)
-    {
-        Transform marker = stageRoot.Find(markerName);
-        if (marker == null)
-        {
-            return;
-        }
-
-        marker.localPosition = position;
-        marker.localScale = scale;
-    }
-
-    private void SpawnPlayer(Transform parent)
-    {
-        GameObject player = InstantiateRequired(playerTemplate, new Vector3(0f, 1.2f, 0f), Quaternion.identity, parent);
-        player.name = "Player Sphere";
-        player.transform.localScale = Vector3.one * 1.1f;
-
-        playerBody = player.GetComponent<Rigidbody>();
-        //ConfigureBallBody(playerBody, 1.15f, 0.15f);
-
-        RollingBallAgent agent = player.GetComponent<RollingBallAgent>();
-        if (playerBody == null || agent == null)
-        {
-            Debug.LogError("Player template must include Rigidbody and RollingBallAgent.", player);
-            enabled = false;
-            return;
-        }
-
-        playerAgent = agent;
-        agent.Configure(this, maxHealth);
-    }
-
     private void SpawnEnemy()
     {
         if (enemies.Count >= GetCurrentMaxEnemies())
@@ -784,10 +526,10 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
-        Vector3 position = RandomPointOnStage(4f);
-        if (IsTooCloseToPlayer(position, 4f))
+        Vector3 position = plate.RandomPointOnStage(4f);
+        if (plate.IsTooCloseToPlayer(playerBody, position, 4f))
         {
-            position = MoveLocalPointAwayFromPlayer(position, 4f);
+            position = plate.MoveLocalPointAwayFromPlayer(playerBody, position, 4f);
         }
 
         EnemyDefinition definition = enemyTypes.Count == 0 ? null
@@ -824,270 +566,11 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             return;
         }
 
-        CreatePickup("Health Pickup", RandomPointOnStage(2f) + Vector3.up * 0.45f, Vector3.one * 0.55f);
+        CreatePickup("Health Pickup", plate.RandomPointOnStage(2f) + Vector3.up * 0.45f, Vector3.one * 0.55f);
     }
 
-    private static void ConfigureBallBody(Rigidbody body, float mass, float damping)
-    {
-        if (body == null)
-        {
-            return;
-        }
-
-        body.mass = mass;
-        body.linearDamping = damping;
-        body.angularDamping = 0.05f;
-        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-        body.interpolation = RigidbodyInterpolation.Interpolate;
-        body.isKinematic = false;
-        body.useGravity = true;
-        body.linearVelocity = Vector3.zero;
-        body.angularVelocity = Vector3.zero;
-    }
-
-    private Vector3 RandomPointOnStage(float margin)
-    {
-        if (useCircularStage)
-        {
-            float radius = Mathf.Max(0f, circularStageRadius - margin);
-            Vector2 point = circularStageCenter + UnityEngine.Random.insideUnitCircle * radius;
-            return new Vector3(point.x, 0f, point.y);
-        }
-
-        float extent = Mathf.Max(0f, fieldSize * 0.5f - margin);
-        return new Vector3(UnityEngine.Random.Range(-extent, extent), 0f, UnityEngine.Random.Range(-extent, extent));
-    }
-
-    private bool IsTooCloseToPlayer(Vector3 stageLocalPosition, float minimumDistance)
-    {
-        if (playerBody == null || stageRoot == null)
-        {
-            return false;
-        }
-
-        Vector3 playerLocalPosition = stageRoot.InverseTransformPoint(playerBody.position);
-        stageLocalPosition.y = 0f;
-        playerLocalPosition.y = 0f;
-        return Vector3.Distance(stageLocalPosition, playerLocalPosition) < minimumDistance;
-    }
-
-    private Vector3 MoveLocalPointAwayFromPlayer(Vector3 stageLocalPosition, float distance)
-    {
-        Vector3 playerLocalPosition = stageRoot.InverseTransformPoint(playerBody.position);
-        Vector2 direction = new Vector2(stageLocalPosition.x - playerLocalPosition.x, stageLocalPosition.z - playerLocalPosition.z);
-        if (direction.sqrMagnitude <= 0.0001f)
-        {
-            direction = UnityEngine.Random.insideUnitCircle.normalized;
-            if (direction.sqrMagnitude <= 0.0001f)
-            {
-                direction = Vector2.right;
-            }
-        }
-
-        direction.Normalize();
-        Vector3 movedPosition = new Vector3(
-            playerLocalPosition.x + direction.x * distance,
-            stageLocalPosition.y,
-            playerLocalPosition.z + direction.y * distance);
-
-        return ClampLocalPointToStage(movedPosition, 1f);
-    }
-
-    private void ReadTiltInput()
-    {
-        targetTilt = Vector2.ClampMagnitude(tiltAction.ReadValue<Vector2>(), 1f);
-    }
-
-    private void UpdateTilt()
-    {
-        bool boost = boostAction.IsPressed();
-        SetBoostMaterialColorActive(boost);
-        float targetTiltDegrees = boost ? boostTiltDegrees : baseTiltDegrees;
-        float smoothingFactor = 1f - Mathf.Exp(-tiltSmoothing * Time.fixedDeltaTime);
-        previousSmoothedTilt = smoothedTilt;
-        smoothedTilt = Vector2.Lerp(smoothedTilt, targetTilt, smoothingFactor);
-        smoothedTiltDegrees = Mathf.Lerp(smoothedTiltDegrees, targetTiltDegrees, smoothingFactor);
-
-        Quaternion targetRotation = Quaternion.Euler(smoothedTilt.y * smoothedTiltDegrees, 0f, -smoothedTilt.x * smoothedTiltDegrees);
-        ApplyStageRotationAroundPlayer(targetRotation);
-
-        float tiltSpeed = (smoothedTilt - previousSmoothedTilt).magnitude * smoothedTiltDegrees / Mathf.Max(Time.fixedDeltaTime, 0.0001f);
-        /*
-        if (tiltSpeed >= suddenTiltLiftThreshold)
-        {
-            LiftNearbyEnemies(Mathf.InverseLerp(suddenTiltLiftThreshold, suddenTiltLiftThreshold * 2f, tiltSpeed));
-        }
-        */
-    }
-
-    private void ApplyStageRotationAroundPlayer(Quaternion targetRotation)
-    {
-        if (playerBody == null)
-        {
-            stageRoot.rotation = targetRotation;
-            return;
-        }
-
-        Vector3 pivotWorld = playerBody.position;
-        Vector3 pivotLocal = stageRoot.InverseTransformPoint(pivotWorld);
-
-        stageRoot.rotation = targetRotation;
-
-        Vector3 pivotAfterRotation = stageRoot.TransformPoint(pivotLocal);
-        stageRoot.position += pivotWorld - pivotAfterRotation;
-    }
-
-    private void LiftNearbyEnemies(float strength)
-    {
-        Vector3 playerPosition = playerBody.position;
-        for (int i = enemies.Count - 1; i >= 0; i--)
-        {
-            EnemyBall enemy = enemies[i];
-            if (enemy == null)
-            {
-                enemies.RemoveAt(i);
-                continue;
-            }
-
-            Vector3 offset = enemy.transform.position - playerPosition;
-            offset.y = 0f;
-            float distance = offset.magnitude;
-            if (distance > suddenTiltRadius)
-            {
-                continue;
-            }
-
-            float falloff = 1f - distance / suddenTiltRadius;
-            Vector3 impulse = Vector3.up * suddenTiltLiftImpulse * (0.4f + strength) * falloff;
-            enemy.Body.AddForce(impulse, ForceMode.Impulse);
-        }
-    }
-
-    private void UpdatePlayerActions()
-    {
-        invulnerableTimer = Mathf.Max(0f, invulnerableTimer - Time.deltaTime);
-        if (!enablePushAbility)
-        {
-            pushCooldownTimer = 0f;
-            return;
-        }
-
-        pushCooldownTimer = Mathf.Max(0f, pushCooldownTimer - Time.deltaTime);
-
-        bool pushPressed = pushAction.WasPressedThisFrame();
-        if (pushPressed && pushCooldownTimer <= 0f)
-        {
-            UsePush();
-        }
-    }
-
-    private void UsePush()
-    {
-        if (!enablePushAbility)
-        {
-            return;
-        }
-
-        pushCooldownTimer = pushCooldownSeconds;
-        Achievements?.RecordBallSkill();
-        StartPushCameraFovPulse();
-        playerAgent?.PlayEffectParticle();
-
-        Vector3 playerPosition = playerBody.position;
-        for (int i = enemies.Count - 1; i >= 0; i--)
-        {
-            EnemyBall enemy = enemies[i];
-            if (enemy == null)
-            {
-                enemies.RemoveAt(i);
-                continue;
-            }
-
-            Vector3 offset = enemy.transform.position - playerPosition;
-            float distance = offset.magnitude;
-            if (distance > pushRadius)
-            {
-                continue;
-            }
-
-            Vector3 direction = offset.normalized;
-            direction.y = 0.35f;
-            float forceFactor = 1f - distance / pushRadius;
-            if (forceFactor <= 0f)
-            {
-                continue;
-            }
-
-            enemy.MarkAffectedByPushForceField(pushRingOutAttributionSeconds);
-            enemy.Body.AddForce(direction.normalized * pushImpulse * forceFactor, ForceMode.Impulse);
-        }
-    }
-
-    private readonly List<(Transform mark, float expires, float radius, float drag, bool lockHeading)> marks = new();
-    private readonly Stack<Transform> unusedMarks = new();
-
-    private MaterialPropertyBlock markProperties;
-    private Vector3 lockedHeading;
-
-    internal void LeaveMark(Vector3 localPoint, EnemyBall source, float lifetime, float radius, float drag)
-    {
-        if (lifetime <= 0f) return;
-        if (!unusedMarks.TryPop(out Transform mark))
-        {
-            GameObject disk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            disk.GetComponent<Collider>().enabled = false;
-            mark = disk.transform;
-            mark.SetParent(stageRoot, false);
-        }
-        Renderer surface = source.GetComponent<Renderer>();
-        Renderer visual = mark.GetComponent<Renderer>();
-        visual.sharedMaterial = surface.sharedMaterial;
-        markProperties ??= new MaterialPropertyBlock();
-        surface.GetPropertyBlock(markProperties);
-        visual.SetPropertyBlock(markProperties);
-        mark.localScale = new Vector3(radius * 2f, 0.01f, radius * 2f);
-        mark.localPosition = localPoint;
-        mark.gameObject.SetActive(true);
-        marks.Add((mark, Time.time + lifetime, radius, drag, source is CoconutBall));
-    }
-
-    private void ApplySurfaceMarks()
-    {
-        if (marks.Count == 0 || playerBody == null) return;
-        Vector3 center = stageRoot.InverseTransformPoint(playerBody.position);
-        float drag = 0f;
-        bool lockHeading = false;
-        for (int i = marks.Count - 1; i >= 0; i--)
-        {
-            var entry = marks[i];
-            if (entry.expires <= Time.time)
-            {
-                entry.mark.gameObject.SetActive(false);
-                unusedMarks.Push(entry.mark);
-                marks[i] = marks[^1];
-                marks.RemoveAt(marks.Count - 1);
-                continue;
-            }
-            Vector3 delta = center - entry.mark.localPosition;
-            float edge = Mathf.Max(0f, new Vector2(delta.x, delta.z).magnitude - entry.radius);
-            if (edge * edge + delta.y * delta.y > 0.57f * 0.57f) continue;
-            drag = Mathf.Max(drag, entry.drag);
-            lockHeading |= entry.lockHeading;
-        }
-
-        if (!lockHeading) lockedHeading = Vector3.zero;
-        if (!lockHeading && drag <= 0f) return;
-        // Preserve vertical motion and lock heading relative to the tilting plate.
-        Vector3 velocity = stageRoot.InverseTransformDirection(playerBody.linearVelocity);
-        Vector3 planar = new Vector3(velocity.x, 0f, velocity.z);
-        if (lockHeading)
-        {
-            if (lockedHeading == Vector3.zero) lockedHeading = planar.normalized;
-            planar = lockedHeading * planar.magnitude;
-        }
-        planar *= Mathf.Exp(-drag * Time.fixedDeltaTime);
-        playerBody.linearVelocity = stageRoot.TransformDirection(planar + Vector3.up * velocity.y);
-    }
+    internal void LeaveMark(Vector3 point, EnemyBall source, float lifetime, float radius, float drag)
+        => surface.LeaveMark(point, source, lifetime, radius, drag);
 
     private void UpdateHealthAndSpawns()
     {
@@ -1276,7 +759,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
     private void CheckOutOfBounds()
     {
-        if (IsOutsideField(playerBody.position))
+        if (plate.IsOutsideField(playerBody.position))
         {
             Achievements?.RecordFall();
             ApplyPlayerDamage(fallDamage, false);
@@ -1293,26 +776,12 @@ public sealed class RockinRackinPrototype : MonoBehaviour
                 continue;
             }
 
-            if (IsOutsideField(enemy.transform.position))
+            if (plate.IsOutsideField(enemy.transform.position))
             {
                 AddEnemyScore(enemy.HasConfirmedPushRingOut(pushRingOutMinimumPlanarSpeed) ? pushRingOutScore : tiltRingOutScore);
                 DestroyEnemy(enemy, true, true);
             }
         }
-    }
-
-    private bool IsOutsideField(Vector3 position)
-    {
-        float limit = fieldSize * 0.5f + 1.7f;
-        if (useCircularStage)
-        {
-            Vector3 localPosition = stageRoot.InverseTransformPoint(position);
-            Vector2 offset = new Vector2(localPosition.x - circularStageCenter.x, localPosition.z - circularStageCenter.y);
-            float circularLimit = Mathf.Max(0f, circularStageRadius) + 1.7f;
-            return offset.sqrMagnitude > circularLimit * circularLimit || position.y < stageRoot.transform.position.y - circularLimit;
-        }
-
-        return Mathf.Abs(position.x) > limit || Mathf.Abs(position.z) > limit || position.y < stageRoot.transform.position.y - limit;
     }
 
     private static void ResetBody(Rigidbody body, Vector3 position)
@@ -1346,7 +815,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         Achievements?.RecordHealth(health);
         if (isHit) Achievements?.RecordHit(survivalTime);
         invulnerableTimer = invulnerableSeconds;
-        StartDamageCameraShake();
+        gameplayCamera.StartDamageCameraShake();
         GameSfxPlayer.PlayPlayerDamage();
         if (health <= 0f)
         {
@@ -1363,7 +832,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
 
         finalSurvivalTime = survivalTime;
         gameOver = true;
-        RankManager.SaveRecord(totalScore, finalSurvivalTime);
+        stageRun?.Save(totalScore, finalSurvivalTime, CurrentWave, level, Achievements.Cleared);
         SetIngameUIVisible(false);
         GameBgmPlayer.PlayGameOver();
         gameOverUI?.Show(TimeScoreUI.FormatSurvivalTime(finalSurvivalTime), totalScore, RestartPrototype, ReturnToMainMenu);
@@ -1426,31 +895,9 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         }
 
         Vector3 localPosition = healthItemRoot.InverseTransformPoint(position);
-        Vector3 pickupPosition = ClampLocalPointToStage(localPosition, fieldSize * 0.05f);
+        Vector3 pickupPosition = plate.ClampLocalPointToStage(localPosition, plate.DropMargin);
         pickupPosition.y = 0.45f;
         CreatePickup("Dropped Health Pickup", pickupPosition, Vector3.one * 0.62f);
-    }
-
-    private Vector3 ClampLocalPointToStage(Vector3 localPosition, float margin)
-    {
-        if (useCircularStage)
-        {
-            float radius = Mathf.Max(0f, circularStageRadius - margin);
-            Vector2 center = circularStageCenter;
-            Vector2 offset = new Vector2(localPosition.x - center.x, localPosition.z - center.y);
-            if (offset.sqrMagnitude > radius * radius)
-            {
-                offset = offset.sqrMagnitude > 0.0001f ? offset.normalized * radius : Vector2.zero;
-            }
-
-            return new Vector3(center.x + offset.x, localPosition.y, center.y + offset.y);
-        }
-
-        float extent = Mathf.Max(0f, fieldSize * 0.5f - margin);
-        return new Vector3(
-            Mathf.Clamp(localPosition.x, -extent, extent),
-            localPosition.y,
-            Mathf.Clamp(localPosition.z, -extent, extent));
     }
 
     private void CreatePickup(string pickupName, Vector3 localPosition, Vector3 scale)
@@ -1556,12 +1003,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             pool.Add(UpgradeKind.SpawnPause);
         }
 
-        if (enablePushAbility)
-        {
-            pool.Add(UpgradeKind.PushCooldown);
-            pool.Add(UpgradeKind.PushPower);
-            pool.Add(UpgradeKind.PushRange);
-        }
+        player.Skill.AddUpgrades(pool);
 
         for (int i = 0; i < 3 && pool.Count > 0; i++)
         {
@@ -1594,29 +1036,17 @@ public sealed class RockinRackinPrototype : MonoBehaviour
             }, " " + grade),
             UpgradeKind.BoostTilt => new UpgradeOption(kind, "ingame.upgrade.category.boosttilt", "ingame.upgrade.category.boosttilt.desc", () =>
             {
-                boostTiltDegrees += 3.2f * multiplier;
-                suddenTiltLiftImpulse += 0.9f * multiplier;
-            }, " " + grade),
-            UpgradeKind.PushCooldown => new UpgradeOption(kind, "ingame.upgrade.category.pushcooldown", "ingame.upgrade.category.pushcooldown.desc", () =>
-            {
-                pushCooldownSeconds = Mathf.Max(1.2f, pushCooldownSeconds - 0.7f * multiplier);
-            }, " " + grade),
-            UpgradeKind.PushPower => new UpgradeOption(kind, "ingame.upgrade.category.pushpower", "ingame.upgrade.category.pushpower.desc", () =>
-            {
-                pushImpulse += 3.5f * multiplier;
-            }, " " + grade),
-            UpgradeKind.PushRange => new UpgradeOption(kind, "ingame.upgrade.category.pushrange", "ingame.upgrade.category.pushrange.desc", () =>
-            {
-                pushRadius += 0.85f * multiplier;
+                plate.UpgradeBoost(multiplier);
             }, " " + grade),
             UpgradeKind.SpawnPause => new UpgradeOption(kind, "ingame.upgrade.category.spawnpause", "ingame.upgrade.category.spawnpause.desc", () =>
             {
                 PauseEnemySpawns(enemySpawnPauseUpgradeSeconds * multiplier, resetSpawnTimer: true);
             }, " " + grade, new object[] { enemySpawnPauseUpgradeSeconds * multiplier }),
-            _ => new UpgradeOption(kind, "ingame.upgrade.category.luck", "ingame.upgrade.category.luck.desc", () =>
+            UpgradeKind.Luck => new UpgradeOption(kind, "ingame.upgrade.category.luck", "ingame.upgrade.category.luck.desc", () =>
             {
                 luck += 0.18f * multiplier;
-            }, " " + grade)
+            }, " " + grade),
+            _ => player.Skill.CreateUpgrade(kind, multiplier, grade)
         };
     }
 
@@ -1723,7 +1153,7 @@ public sealed class RockinRackinPrototype : MonoBehaviour
         UnityEngine.SceneManagement.SceneManager.LoadScene(0);
     }
 
-    private readonly struct UpgradeOption
+    internal readonly struct UpgradeOption
     {
         public UpgradeOption(UpgradeKind kind, string titleKey, string descriptionKey, Action apply, string titleSuffix = null, object[] descriptionArguments = null)
         {

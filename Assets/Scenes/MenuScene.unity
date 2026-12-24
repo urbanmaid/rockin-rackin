@@ -804,6 +804,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RankUI
   rankUIElement: {fileID: 9087861919668829283, guid: e1234c8f122a9b44495a0c396e499bfe, type: 3}
   rankUICount: 6
+  header: {fileID: 1789585005}
 --- !u!1 &498360156
 GameObject:
   m_ObjectHideFlags: 0
@@ -3666,9 +3667,9 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 191, y: -110}
-  m_SizeDelta: {x: 304, y: 112}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 120, y: -40}
+  m_SizeDelta: {x: 480, y: 100}
+  m_Pivot: {x: 0, y: 1}
 --- !u!222 &2100000142
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -4069,6 +4070,7 @@ GameObject:
   - component: {fileID: 2100000181}
   - component: {fileID: 2100000182}
   - component: {fileID: 2100000183}
+  - component: {fileID: 2100000184}
   m_Layer: 5
   m_Name: Plate
   m_TagString: Untagged
@@ -4076,6 +4078,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &2100000184
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2100000180}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 651a4e752e7b48f59a839eb68ce7a987, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LoadoutSelector
+  selectBall: 0
+  label: {fileID: 2100000193}
 --- !u!224 &2100000181
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4282,6 +4298,7 @@ GameObject:
   - component: {fileID: 2100000201}
   - component: {fileID: 2100000202}
   - component: {fileID: 2100000203}
+  - component: {fileID: 2100000204}
   m_Layer: 5
   m_Name: Ball
   m_TagString: Untagged
@@ -4289,6 +4306,20 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
+--- !u!114 &2100000204
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2100000200}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 651a4e752e7b48f59a839eb68ce7a987, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::LoadoutSelector
+  selectBall: 1
+  label: {fileID: 2100000213}
 --- !u!224 &2100000201
 RectTransform:
   m_ObjectHideFlags: 0

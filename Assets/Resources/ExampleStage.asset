@@ -11,6 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e310a6eafb0b3ac4b872e4b83835b2ac, type: 3}
   m_Name: ExampleStage
+  stageId: example
   m_EditorClassIdentifier: Assembly-CSharp::StageDefiner
   titleLocale: {fileID: 0}
   title: Examples
@@ -23,12 +24,15 @@ MonoBehaviour:
   clearWave: 12
   achievements:
   - kind: 2
+    achievementId: timed_score
     target: 400
     seconds: 30
   - kind: 4
+    achievementId: no_falls
     target: 3
     seconds: 10
   - kind: 7
+    achievementId: minimum_health
     target: 20
     seconds: 10
   bgImage: {fileID: 0}

@@ -11,6 +11,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: e310a6eafb0b3ac4b872e4b83835b2ac, type: 3}
   m_Name: TutorialStage
+  stageId: academy_tutorial
   m_EditorClassIdentifier: Assembly-CSharp::StageDefiner
   titleLocale: {fileID: 0}
   title: Base Stage
@@ -21,9 +22,9 @@ MonoBehaviour:
   themeBG: {fileID: 0}
   clearWave: 3
   achievements:
-  - {kind: 1, target: 300, seconds: 10}
-  - {kind: 6, target: 1, seconds: 20}
-  - {kind: 4, target: 1, seconds: 10}
+  - {achievementId: score, kind: 1, target: 300, seconds: 10}
+  - {achievementId: hitless, kind: 6, target: 1, seconds: 20}
+  - {achievementId: no_falls, kind: 4, target: 1, seconds: 10}
   bgImage: {fileID: 0}
   enemyTypes:
   - definition:

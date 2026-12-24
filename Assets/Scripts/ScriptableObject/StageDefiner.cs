@@ -8,7 +8,27 @@ public class StageDefiner : ScriptableObject
 {
     [SerializeField]
     private string stageId;
-    public string StageId => stageId;
+    public string StageId => string.IsNullOrWhiteSpace(stageId) || stageId == RankManager.Legacy
+        ? "stage_" + name : stageId;
+
+#if UNITY_EDITOR
+    private void OnValidate()
+    {
+        if (string.IsNullOrWhiteSpace(stageId) || stageId == RankManager.Legacy)
+            stageId = Guid.NewGuid().ToString("N");
+        if (achievements == null) return;
+        var ids = new HashSet<string>();
+        foreach (var goal in achievements)
+        {
+            if (goal == null) continue;
+            if (string.IsNullOrWhiteSpace(goal.achievementId) || !ids.Add(goal.achievementId))
+            {
+                goal.achievementId = Guid.NewGuid().ToString("N");
+                ids.Add(goal.achievementId);
+            }
+        }
+    }
+#endif
 
 
     public LocalizationAsset titleLocale;
@@ -25,7 +45,7 @@ public class StageDefiner : ScriptableObject
     [Min(1)] public int clearWave = 3;
     public Achievement[] achievements = new Achievement[3];
 
-    private string SaveKey(Achievement goal)
+    internal string LegacyKey(Achievement goal)
     {
         string prefix = $"stage.achievement.{name}.{goal.kind}.";
         return prefix + (goal.kind switch
@@ -40,13 +60,14 @@ public class StageDefiner : ScriptableObject
         });
     }
 
-    public bool HasAchievement(Achievement goal) => PlayerPrefs.HasKey(SaveKey(goal));
+    public bool HasAchievement(Achievement goal) => SaveManager.Stage(this).achievedIds.Contains(goal.Id);
 
     public void SaveAchievement(Achievement goal)
     {
-        if (HasAchievement(goal)) return;
-        PlayerPrefs.SetInt(SaveKey(goal), 1);
-        PlayerPrefs.Save();
+        var ids = SaveManager.Stage(this).achievedIds;
+        if (ids.Contains(goal.Id)) return;
+        ids.Add(goal.Id);
+        SaveManager.Save();
         Debug.Log($"[{name}] 성과 달성: {goal.Label}", this);
     }
 
@@ -116,6 +137,9 @@ public class Difficulty
 [Serializable]
 public sealed class Achievement
 {
+    [HideInInspector] public string achievementId;
+    public string Id => string.IsNullOrWhiteSpace(achievementId)
+        ? FormattableString.Invariant($"{kind}.{target}.{seconds:R}") : achievementId;
     public AchievementKind kind;
     [Tooltip("목표 점수, 횟수, 처치 수 또는 최소 체력")]
     [Min(1)] public int target = 1;
